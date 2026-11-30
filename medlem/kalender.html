@@ -78,7 +78,9 @@
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem">
       <a class="btn" id="syncSubscribe" href="#" style="display:none">📅 Prenumerera (iPhone)</a>
       <button type="button" class="btn btn-outline" id="syncCopy">📋 Kopiera länk</button>
+      <button type="button" class="btn btn-outline" id="syncIcs">⬇️ Ladda ner .ics-fil</button>
     </div>
+    <p class="text-muted" style="margin:0 0 .6rem;font-size:.85rem">.ics-filen är en engångskopia av alla kommande händelser och uppdateras inte. Vill du ha automatiska uppdateringar, använd länken.</p>
     <input type="text" id="syncUrl" readonly style="width:100%;font-size:.8rem" aria-label="Kalenderlänk">
     <details style="margin-top:.7rem"><summary>iPhone – så gör du</summary>
       <ol style="margin:.4rem 0 .4rem 1.2rem;padding:0">
@@ -784,6 +786,41 @@ function renderNext(events) {
   el.hidden = false;
   document.getElementById('nextIcs').addEventListener('click', () => downloadIcs(ev));
 }
+function downloadAllIcs() {
+  const today = todayStockholm();
+  const list = (monthEvents || []).filter(ev => ev.event_date >= today && (ev.event_type !== 'mote' || myInvites.has(ev.id)));
+  if (!list.length) { alert('Inga kommande händelser att ladda ner.'); return; }
+  const esc = x => String(x || '').replace(/[\\,;]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const t = x => x.slice(0, 5).replace(':', '') + '00';
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Heavy Voices//Kalender//SV', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Heavy Voices', 'X-WR-TIMEZONE:Europe/Stockholm'];
+  list.forEach(ev => {
+    const d = ev.event_date.replace(/-/g, '');
+    L.push('BEGIN:VEVENT', `UID:hv-${ev.id}@heavyvoices.se`, 'DTSTAMP:' + stamp);
+    if (ev.event_time) {
+      let et = ev.end_time;
+      if (!et) { const [h, m] = ev.event_time.split(':').map(Number); et = String(Math.min(h + 2, 23)).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
+      L.push(`DTSTART;TZID=Europe/Stockholm:${d}T${t(ev.event_time)}`, `DTEND;TZID=Europe/Stockholm:${d}T${t(et)}`);
+    } else {
+      const nx = new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)).toISOString().slice(0, 10).replace(/-/g, '');
+      L.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${nx}`);
+    }
+    const pre = { rep: 'Rep', konsert: 'Konsert', mote: 'Möte' }[ev.event_type];
+    L.push(`SUMMARY:${esc((pre ? pre + ': ' : '') + ev.title)}`);
+    if (ev.location) L.push(`LOCATION:${esc(ev.location)}`);
+    const desc = [ev.notes, ev.meeting_url ? 'Videomöte: ' + ev.meeting_url : ''].filter(Boolean).join('\n\n');
+    if (desc) L.push(`DESCRIPTION:${esc(desc)}`);
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' }));
+  a.download = 'Heavy-Voices-kalender.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+document.getElementById('syncIcs').addEventListener('click', downloadAllIcs);
+
 function downloadIcs(ev) {
   const d = ev.event_date.replace(/-/g, '');
   const t = (x) => x ? x.slice(0, 5).replace(':', '') + '00' : '';

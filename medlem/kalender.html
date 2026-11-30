@@ -72,6 +72,28 @@
 
   <p class="ui-stram-only" style="margin:0 0 1rem;"><button type="button" class="btn" id="bookTopBtn">📅 Boka möte</button></p>
 
+  <details class="card" id="syncCard" style="margin:0 0 1rem;">
+    <summary>📲 Lägg till kalendern i mobilen</summary>
+    <p class="text-muted" style="margin:.6rem 0">Prenumerera en gång, så dyker alla körens repetitioner, konserter och dina möten upp i telefonens kalender och uppdateras av sig själva. Länken är personlig – dela den inte.</p>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem">
+      <a class="btn" id="syncSubscribe" href="#" style="display:none">📅 Prenumerera (iPhone)</a>
+      <button type="button" class="btn btn-outline" id="syncCopy">📋 Kopiera länk</button>
+    </div>
+    <input type="text" id="syncUrl" readonly style="width:100%;font-size:.8rem" aria-label="Kalenderlänk">
+    <details style="margin-top:.7rem"><summary>iPhone – så gör du</summary>
+      <ol style="margin:.4rem 0 .4rem 1.2rem;padding:0">
+        <li>Tryck på <b>Prenumerera (iPhone)</b> ovan och bekräfta <b>Prenumerera</b>.</li>
+        <li>Eller: Inställningar → Kalender → Konton → Lägg till konto → Annat → <b>Lägg till prenumererad kalender</b> och klistra in länken.</li>
+      </ol></details>
+    <details style="margin-top:.4rem"><summary>Android – så gör du</summary>
+      <ol style="margin:.4rem 0 .4rem 1.2rem;padding:0">
+        <li>Tryck på <b>Kopiera länk</b>.</li>
+        <li>Öppna <b>calendar.google.com</b> i webbläsaren (välj datorversion) → vänstermenyn <b>Andra kalendrar</b> → <b>+</b> → <b>Från webbadress</b> → klistra in → <b>Lägg till kalender</b>.</li>
+        <li>Kalendern syns sedan i Google Kalender-appen. Tänk på att Google kan ta några timmar upp till ett dygn på sig att uppdatera.</li>
+      </ol></details>
+    <p style="margin:.7rem 0 0"><button type="button" class="btn btn-outline" id="syncReset" style="font-size:.85rem">Skapa ny länk (gör den gamla ogiltig)</button></p>
+  </details>
+
   <details class="card book-card" id="bookCard">
     <summary>➕ Boka ett möte</summary>
     <form class="book-form" id="bookForm">
@@ -787,6 +809,27 @@ if (document.documentElement.getAttribute('data-ui') === 'stram') {
   const bc = document.getElementById('bookCard'), mp = document.getElementById('tabMote');
   if (bc && mp) mp.prepend(bc);
 }
+
+// ---------- Prenumerera i telefonen ----------
+async function initSync(reset) {
+  const inp = document.getElementById('syncUrl');
+  const { data, error } = await supabaseClient.rpc(reset ? 'reset_my_calendar_token' : 'get_my_calendar_token');
+  if (error || !data) { inp.value = 'Kunde inte hämta länk: ' + (error?.message || ''); return; }
+  const url = `${SUPABASE_URL}/functions/v1/calendar-feed?token=${data}`;
+  inp.value = url;
+  const a = document.getElementById('syncSubscribe');
+  a.href = url.replace(/^https:/, 'webcal:');
+  if (/iPhone|iPad|Macintosh/.test(navigator.userAgent)) a.style.display = '';
+}
+document.getElementById('syncCard').addEventListener('toggle', function () { if (this.open && !document.getElementById('syncUrl').value) initSync(false); });
+document.getElementById('syncCopy').addEventListener('click', async () => {
+  const inp = document.getElementById('syncUrl'); if (!inp.value) await initSync(false);
+  try { await navigator.clipboard.writeText(inp.value); } catch (e) { inp.select(); document.execCommand('copy'); }
+  const b = document.getElementById('syncCopy'); b.textContent = '✓ Kopierad'; setTimeout(() => b.textContent = '📋 Kopiera länk', 2000);
+});
+document.getElementById('syncReset').addEventListener('click', async () => {
+  if (confirm('Den gamla länken slutar fungera. Du måste lägga till den nya i telefonen. Fortsätta?')) initSync(true);
+});
 
 (async () => {
   me = await requireAuth();

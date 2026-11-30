@@ -78,6 +78,8 @@
  <a href="/admin/" class="back-btn">&larr; Tillbaka</a>
   <h1>Medlemmar</h1>
 
+  <div class="card static" id="bdayCard" hidden></div>
+
   <details class="card static fold" id="inviteFold">
     <summary><h3>Bjud in ny medlem</h3></summary>
     <form id="inviteForm">
@@ -286,10 +288,148 @@ async function loadMembers(attempt = 0) {
 
   members = data || [];
   await loadPnOverview();
+  renderBirthdays();
   // släng markeringar för medlemmar som inte finns kvar
   [...selected].forEach(id => { if (!members.some(m => m.id === id)) selected.delete(id); });
 
   renderMembers();
+}
+
+
+// ---------- Födelsedagar ----------
+function bdayInfo(m) {
+  const b = pnMap.get(m.id);                       // ÅÅÅÅMMDD (samordningsnummer: dag + 60)
+  if (!b || !/^\d{8}$/.test(b)) return null;
+  const y = +b.slice(0, 4); let mo = +b.slice(4, 6), d = +b.slice(6, 8);
+  if (d > 60) d -= 60;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  let next = new Date(now.getFullYear(), mo - 1, d);
+  if (next.getMonth() !== mo - 1) next = new Date(now.getFullYear(), mo - 1, 28);   // 29 feb ett icke-skottår
+  if (next < now) { next = new Date(now.getFullYear() + 1, mo - 1, d); if (next.getMonth() !== mo - 1) next = new Date(now.getFullYear() + 1, mo - 1, 28); }
+  const days = Math.round((next - now) / 86400000);
+  return { days, age: next.getFullYear() - y, date: next };
+}
+function renderBirthdays() {
+  const card = document.getElementById('bdayCard');
+  const list = members.filter(m => m.status === 'approved').map(m => ({ m, i: bdayInfo(m) }))
+    .filter(x => x.i && x.i.days <= 7).sort((a, b) => a.i.days - b.i.days || svCmp(a.m.name, b.m.name));
+  if (!list.length) { card.hidden = true; return; }
+  const today = list.filter(x => x.i.days === 0), soon = list.filter(x => x.i.days > 0);
+  const fmt = d => d.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' });
+  card.innerHTML = `<h3 style="margin-top:0">🎂 Födelsedagar</h3>` +
+    (today.length ? `<div style="display:flex;flex-direction:column;gap:.5rem;margin-bottom:${soon.length ? '.9rem' : '0'}">${today.map(x => `
+      <div style="display:flex;align-items:center;gap:.7rem;flex-wrap:wrap"><span><strong>${esc(x.m.name)}</strong> fyller ${x.i.age} år idag!</span>
+      <button type="button" class="bday-btn" data-id="${x.m.id}">🎉 Fira</button></div>`).join('')}</div>` : '') +
+    (soon.length ? `<div class="text-muted" style="font-size:.9rem">Kommande 7 dagar: ${soon.map(x => `${esc(x.m.name)} (${x.i.age} år, ${fmt(x.i.date)})`).join(' · ')}</div>` : '');
+  card.hidden = false;
+  card.querySelectorAll('.bday-btn').forEach(b => b.addEventListener('click', () => {
+    const x = list.find(y => y.m.id === b.dataset.id); celebrate(x.m.name, x.i.age);
+  }));
+}
+const svCmp = (a, b) => String(a || '').localeCompare(String(b || ''), 'sv');
+
+function celebrate(name, age) {
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 40%,#2a1a3a,#0b0b12);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:1.5rem;overflow:hidden';
+  ov.innerHTML = `<canvas style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+    <div style="position:relative;max-width:90vw">
+      <div style="font-size:clamp(3rem,12vw,6rem);line-height:1">🎂🎸🥁</div>
+      <div style="font-size:clamp(1.2rem,4vw,2rem);margin-top:1rem;opacity:.9">Grattis på födelsedagen!</div>
+      <div style="font-size:clamp(2.2rem,9vw,5rem);font-weight:900;margin:.4rem 0;color:#E5A968;text-shadow:0 0 30px rgba(229,169,104,.6);word-break:break-word">${esc(name)}</div>
+      <div style="font-size:clamp(1.1rem,3.5vw,1.8rem)">${age} år – vi älskar dig! 🤘</div>
+      <div style="margin-top:2rem;display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap">
+        <button type="button" id="bdSound">🔇 Stäng av ljud</button><button type="button" id="bdClose">Stäng</button></div>
+    </div>`;
+  document.body.appendChild(ov);
+  const stopConfetti = confettiOn(ov.querySelector('canvas'));
+  const song = rockBirthday();
+  const close = () => { song.stop(); stopConfetti(); ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  ov.querySelector('#bdClose').onclick = close;
+  const snd = ov.querySelector('#bdSound');
+  snd.onclick = () => { const on = song.toggle(); snd.textContent = on ? '🔇 Stäng av ljud' : '🔊 Slå på ljud'; };
+}
+
+function confettiOn(cv) {
+  const ctx = cv.getContext('2d'); let W, H, raf, alive = true;
+  const fit = () => { W = cv.width = cv.clientWidth; H = cv.height = cv.clientHeight; }; fit(); addEventListener('resize', fit);
+  const cols = ['#E5A968', '#ff4d6d', '#4ade80', '#60a5fa', '#facc15', '#c084fc'];
+  const P = [];
+  const spawn = (n, burst) => { for (let i = 0; i < n; i++) P.push({
+    x: burst ? W / 2 : Math.random() * W, y: burst ? H * 0.45 : -10,
+    vx: burst ? (Math.random() - .5) * 16 : (Math.random() - .5) * 2, vy: burst ? -Math.random() * 14 - 4 : Math.random() * 3 + 2,
+    s: Math.random() * 8 + 5, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[i % cols.length] }); };
+  spawn(160, true);
+  const iv = setInterval(() => spawn(6, false), 120);
+  const tick = () => {
+    ctx.clearRect(0, 0, W, H);
+    P.forEach(p => { p.vy += .15; p.x += p.vx; p.y += p.vy; p.vx *= .99; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore(); });
+    for (let i = P.length - 1; i >= 0; i--) if (P[i].y > H + 20) P.splice(i, 1);
+    if (alive) raf = requestAnimationFrame(tick);
+  };
+  tick();
+  return () => { alive = false; cancelAnimationFrame(raf); clearInterval(iv); removeEventListener('resize', fit); };
+}
+
+// "Happy Birthday" (public domain) som syntetiserad rockversion: distad lead + powerackord + trummor
+function rockBirthday() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC(); let muted = false;
+  const master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+  const dist = ctx.createWaveShaper(); const curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 6); }
+  dist.curve = curve; dist.oversample = '4x';
+  const amp = ctx.createBiquadFilter(); amp.type = 'lowpass'; amp.frequency.value = 3200;
+  dist.connect(amp); amp.connect(master);
+  const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  const BPM = 148, B = 60 / BPM, t0 = ctx.currentTime + 0.15;
+  const osc = (type, f, t, d, vol, dest) => { const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.setValueAtTime(vol, t + Math.max(d - 0.05, 0.02)); g.gain.linearRampToValueAtTime(0, t + d);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + d + 0.02); };
+  const noise = (t, d, vol, hp) => { const buf = ctx.createBuffer(1, ctx.sampleRate * d, ctx.sampleRate), a = buf.getChannelData(0);
+    for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length);
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = buf; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(master); s.start(t); };
+  const kick = t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+    g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.22); };
+  // G-dur: G4=67 A4=69 B4=71 C5=72 D5=74 E5=76 F#5=78 G5=79
+  const L = [
+    [[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2]],
+    [[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2]],
+    [[67,.75],[67,.25],[79,1],[76,1],[72,1],[71,1],[69,2]],
+    [[77,.75],[77,.25],[76,1],[72,1],[74,1],[72,2]],
+  ];
+  const chords = [[43,50],[50,43],[43,48],[43,50]];     // roter (G2 D3 C3) per halva rad
+  let t = t0 + 0.0, end = t0;
+  // inledande trumfill
+  for (let i = 0; i < 4; i++) { noise(t + i * B / 2, 0.12, 0.5, 1500); }
+  t += 2 * B;
+  L.forEach((line, li) => {
+    const lineStart = t;
+    line.forEach(([n, d]) => { osc('sawtooth', hz(n), t, d * B * 0.95, 0.22, dist); osc('square', hz(n - 12), t, d * B * 0.95, 0.08, dist); t += d * B; });
+    const len = t - lineStart;
+    [0, 1].forEach(h => {
+      const r = chords[li][h], ts = lineStart + h * len / 2, dd = len / 2 * 0.95;
+      osc('sawtooth', hz(r), ts, dd, 0.2, dist); osc('sawtooth', hz(r + 7), ts, dd, 0.16, dist); osc('sawtooth', hz(r + 12), ts, dd, 0.12, dist);
+    });
+    for (let b = 0; b < Math.round(len / B); b++) {
+      const tb = lineStart + b * B;
+      if (b % 3 === 0) kick(tb); if (b % 3 === 2) noise(tb, 0.15, 0.9, 1200);
+      noise(tb, 0.04, 0.25, 7000); noise(tb + B / 2, 0.04, 0.15, 7000);
+    }
+  });
+  // slutackord
+  [43, 50, 55, 59, 62].forEach((n, i) => osc('sawtooth', hz(n), t, 2.2 * B, 0.18, dist));
+  kick(t); noise(t, 1.2, 0.6, 5000); end = t + 2.5 * B;
+  return {
+    toggle() { muted = !muted; master.gain.value = muted ? 0 : 0.5; return !muted; },
+    stop() { try { master.gain.value = 0; ctx.close(); } catch (e) {} },
+    end,
+  };
 }
 
 // ---------- Sortering ----------

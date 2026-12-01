@@ -28,7 +28,7 @@
   <p class="text-muted">Ditt konto måste godkännas av en admin innan du kan logga in.</p>
 
   <div class="card" style="max-width: 400px; margin-top: 1.5rem;">
-    <form id="registerForm">
+    <form id="registerForm" style="display:none">
       <input type="text" id="regName" placeholder="Namn" required autocomplete="name">
       <input type="email" id="regEmail" placeholder="E-post" required autocomplete="username" name="email">
       <select id="regStamma" required>
@@ -40,6 +40,7 @@
         <option value="Osäker">Vet inte / osäker</option>
       </select>
       <input type="password" id="regPassword" placeholder="Lösenord (minst 10 tecken)" required minlength="10" autocomplete="new-password" name="new-password">
+      <p class="text-muted" style="font-size:.85rem;margin:0 0 .75rem">Vi behandlar dina uppgifter för att driva körverksamheten. Läs mer i <a href="/integritet.html" target="_blank" rel="noopener">integritetspolicyn</a>.</p>
       <button type="submit">Registrera</button>
       <p class="error" id="regError"></p>
     </form>
@@ -56,19 +57,21 @@
 <script src="/js/supabase-config.js"></script>
 <script src="/js/password-toggle.js" defer></script>
 <script>
-// Stängd registrering (satt av admin under Meddelanden). Vid fel på uppslaget lämnas formuläret öppet.
+// Registreringen är stängd om admin stängt den (Meddelanden) – eller om vi inte kan få veta (fail closed).
+// Formuläret är dolt från start och visas bara när inställningen uttryckligen är öppen. Servern kontrollerar dessutom själv.
 (async () => {
+  const form = document.getElementById('registerForm');
+  let open = false;
   try {
     const { data } = await supabaseClient.from('site_settings').select('value').eq('key', 'registration_open').maybeSingle();
-    if (data && data.value === 'false') {
-      document.getElementById('registerForm').style.display = 'none';
-      const card = document.getElementById('registerForm').parentNode;
-      const p = document.createElement('p');
-      p.innerHTML = '<strong>Registreringen är stängd just nu.</strong><br>Kören är full. Hör av dig till oss så sätter vi dig i kö.';
-      card.insertBefore(p, card.firstChild);
-      const lead = document.querySelector('.container > p.text-muted'); if (lead) lead.style.display = 'none';
-    }
+    open = !!(data && data.value === 'true');
   } catch (e) {}
+  if (open) { form.style.display = ''; return; }
+  const card = form.parentNode;
+  const p = document.createElement('p');
+  p.innerHTML = '<strong>Registreringen är stängd just nu.</strong><br>Kören är full. Hör av dig till oss så sätter vi dig i kö.';
+  card.insertBefore(p, card.firstChild);
+  const lead = document.querySelector('.container > p.text-muted'); if (lead) lead.style.display = 'none';
 })();
 document.getElementById('registerForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -108,6 +111,6 @@ document.getElementById('registerForm').addEventListener('submit', async (e) => 
 </script>
 
 <script src="/js/theme-select.js" defer></script>
-<script src="/js/notices.js?v=3" defer></script>
+<script src="/js/notices.js?v=4" defer></script>
 </body>
 </html>

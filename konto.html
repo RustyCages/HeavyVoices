@@ -43,7 +43,11 @@
       <p class="text-muted p-hint">Vill du byta e-postadress? Hör av dig till en admin.</p>
       <label class="p-lbl" for="pPn">Personnummer <span class="text-muted">(valfritt)</span></label>
       <input type="text" id="pPn" inputmode="numeric" maxlength="15" placeholder="ÅÅÅÅMMDD-NNNN" autocomplete="off">
-      <p class="text-muted p-hint">Fyll bara i om körledningen har bett om det. Det syns bara för admin och du kan ta bort det när du vill.</p>
+      <div class="text-muted p-hint" style="line-height:1.5">
+        <strong>Varför frågar vi?</strong> För att kunna rapportera dig som deltagare till studieförbundet Bilda och hantera terminsavgifter. Fyll bara i det om körledningen har bett om det.<br>
+        <strong>Vem ser det?</strong> Bara administratörer som behöver det. Det sparas separat från dina övriga uppgifter, och varje gång en admin visar eller ändrar det sparas en loggpost.<br>
+        <strong>Du bestämmer:</strong> du kan ändra eller ta bort det när du vill. Läs mer i <a href="/integritet.html" target="_blank" rel="noopener">integritetspolicyn</a>.
+      </div>
       <button type="submit">Spara profil</button>
       <button type="button" class="btn-outline" id="pPnClear" hidden style="margin-left: 0.5rem;">Ta bort personnummer</button>
       <p class="error" id="profileError"></p>

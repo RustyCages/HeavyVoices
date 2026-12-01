@@ -27,7 +27,7 @@
 <body>
 <header class="site-header site-header--small"><a href="/" class="site-logo-link" aria-label="Heavy Voices – till startsidan"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
 <div class="container policy">
-  <a href="javascript:history.back()" class="back-btn">&larr; Tillbaka</a>
+  <a href="/" class="back-btn" id="backLink">&larr; Tillbaka</a>
   <h1>Integritetspolicy</h1>
 
   <!-- TA BORT BANNERN NÄR TEXTEN ÄR GRANSKAD OCH ALLA GULA FÄLT ÄR IFYLLDA -->
@@ -106,5 +106,13 @@
   <p>Vi kan uppdatera policyn. Det aktuella datumet står högst upp. Vid större ändringar informerar vi medlemmarna.</p>
 </div>
 
+<script>
+// Tillbaka: gå bakåt om man kom från en sida på webbplatsen, annars (t.ex. öppnad i ny flik) till startsidan
+document.getElementById('backLink').addEventListener('click', function (e) {
+  try {
+    if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); }
+  } catch (err) {}
+});
+</script>
 </body>
 </html>

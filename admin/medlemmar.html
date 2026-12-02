@@ -151,6 +151,7 @@
       <button type="button" class="btn-outline" id="selNoneBtn">Inga</button>
       <span style="flex: 1;"></span>
       <button type="button" class="btn-outline" onclick="location.href='/admin/inkorg.html'" title="Mejl till info@heavyvoices.se">Inkorg<span id="inboxUnread2"></span></button>
+      <button type="button" class="btn-outline sentOpen" title="Utskick som skickats till medlemmar">Skickat</button>
       <button type="button" class="btn-outline" id="exportCsvBtn" title="Laddar ner listan i nuvarande sortering. Är medlemmar markerade exporteras bara de.">Exportera CSV</button>
       <button type="button" class="btn-outline" id="resetFeesBtn" title="Nollställ 'Betalt' för alla inför ny termin/period">Ny avgiftsperiod…</button>
     </div>
@@ -171,7 +172,8 @@
 
   <details class="card static fold" style="margin-top: 1.5rem;" id="mailCard">
     <summary><h3>Skicka mejl</h3><span class="muted" id="mailSummaryN"></span>
-      <button type="button" class="btn-gold" id="inboxBtn" style="margin-left:auto" onclick="event.preventDefault();event.stopPropagation();location.href='/admin/inkorg.html'" title="Mejl till info@heavyvoices.se">Inkorg<span id="inboxUnread"></span></button></summary>
+      <button type="button" class="btn-outline sentOpen" style="margin-left:auto" title="Utskick som skickats till medlemmar">Skickat</button>
+      <button type="button" class="btn-gold" id="inboxBtn" style="margin-left:.5rem" onclick="event.preventDefault();event.stopPropagation();location.href='/admin/inkorg.html'" title="Mejl till info@heavyvoices.se">Inkorg<span id="inboxUnread"></span></button></summary>
     <p class="muted" style="margin-top: 0;">Mottagare: <span id="mailRecipients">inga markerade</span> — markera i listan ovan. Varje person får ett eget mejl från info@heavyvoices.se, och svar hamnar i inkorgen.</p>
     <div class="toolbar" style="margin-top: 0; align-items: center;">
       <label for="mailTemplate" class="muted" style="margin:0;">Brevmall:</label>
@@ -295,6 +297,43 @@ async function loadMembers(attempt = 0) {
   renderMembers();
 }
 
+
+// ---------- Skickat ----------
+const sentDlg = document.getElementById('sentDlg');
+async function loadSent() {
+  const list = document.getElementById('sentList');
+  list.innerHTML = '<p class="muted">Hämtar…</p>';
+  const { data, error } = await supabaseClient.from('sent_member_mails')
+    .select('id, sender_name, subject, message, signature, attachments, recipients, sent_count, failed_count, created_at')
+    .order('created_at', { ascending: false }).limit(100);
+  if (error) { list.innerHTML = '<p class="error">' + esc(error.message) + '</p>'; return; }
+  document.getElementById('sentCount').textContent = data.length ? `(${data.length}${data.length === 100 ? '+' : ''})` : '';
+  if (!data.length) { list.innerHTML = '<p class="muted">Inget skickat än. Nya utskick sparas här.</p>'; return; }
+  const fmt = d => new Date(d).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm' });
+  list.innerHTML = data.map(m => {
+    const rec = m.recipients || [];
+    return `<details class="sent-item" data-id="${m.id}" style="border-bottom:1px solid var(--border,#374151);padding:.5rem 0">
+      <summary style="cursor:pointer;display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap">
+        <strong>${esc(m.subject)}</strong>
+        <span class="muted" style="font-size:.85rem">${esc(fmt(m.created_at))} · ${esc(m.sender_name || '')} · ${m.sent_count} st${m.failed_count ? ` · <span style="color:#f87171">${m.failed_count} misslyckades</span>` : ''}</span>
+      </summary>
+      <div style="margin:.6rem 0 .3rem;white-space:pre-wrap;line-height:1.5">${esc(m.message)}</div>
+      ${m.signature ? `<div class="muted" style="white-space:pre-wrap;margin:.4rem 0">${esc(m.signature)}</div>` : ''}
+      ${(m.attachments || []).length ? `<div class="muted" style="font-size:.85rem">Bilagor: ${(m.attachments).map(esc).join(', ')}</div>` : ''}
+      <div class="muted" style="font-size:.85rem;margin-top:.5rem"><strong>Till (${rec.length}):</strong> ${rec.map(r => (r.ok === false ? '✗ ' : '') + esc(r.name || r.email)).join(', ')}</div>
+      <p style="margin:.6rem 0 0"><button type="button" class="btn-danger sentDel" data-id="${m.id}" style="padding:.2rem .6rem;font-size:.85rem">Ta bort från listan</button></p>
+    </details>`;
+  }).join('');
+}
+document.querySelectorAll('.sentOpen').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); sentDlg.showModal(); loadSent(); }));
+document.getElementById('sentClose').addEventListener('click', () => sentDlg.close());
+document.getElementById('sentList').addEventListener('click', async e => {
+  const b = e.target.closest('.sentDel'); if (!b) return;
+  if (!confirm('Ta bort utskicket från Skickat? Mejlen som redan skickats påverkas inte.')) return;
+  const { error } = await supabaseClient.from('sent_member_mails').delete().eq('id', b.dataset.id);
+  if (error) { alert('Kunde inte ta bort: ' + error.message); return; }
+  loadSent();
+});
 
 // ---------- Födelsedagar ----------
 function bdayInfo(m) {
@@ -1183,6 +1222,15 @@ document.getElementById('inviteForm').addEventListener('submit', async (e) => {
   </dl>
   <div style="display:flex;justify-content:flex-end;margin-top:1rem"><button type="button" id="statusDlgClose">Stäng</button></div>
 </dialog>
+<dialog id="sentDlg" style="max-width:720px;width:94vw;max-height:88vh;overflow:auto;border:1px solid var(--border,#374151);border-radius:12px;background:var(--card-bg,#1f2937);color:inherit;padding:1.2rem">
+  <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.8rem">
+    <h3 style="margin:0">Skickat</h3><span class="muted" id="sentCount"></span>
+    <button type="button" class="btn-outline" id="sentClose" style="margin-left:auto">Stäng</button>
+  </div>
+  <p class="muted" style="margin:0 0 .8rem;font-size:.85rem">Utskick från Skicka mejl. Mejlen skickas från info@heavyvoices.se och ligger alltså inte i någons personliga låda. Här sparas en kopia.</p>
+  <div id="sentList"></div>
+</dialog>
+
 <dialog id="editDlg" style="max-width:420px;width:92vw;border:1px solid var(--border,#374151);border-radius:12px;background:var(--card-bg,#1f2937);color:inherit;padding:1.2rem">
   <form id="editForm" method="dialog">
     <h3 style="margin:0 0 .8rem">Redigera medlem</h3>

@@ -3,7 +3,25 @@ const SUPABASE_URL = 'https://scfudeyozwedohujsoua.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_lQf4A7LCOH42d_Di-B7oiw_1JzB_2sh';
 
 // Laddas via CDN i HTML (se index.html) — ingen bundler
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    // Om en annan flik håller inloggningslåset: vänta högst 3 s och kör sedan ändå, så att sidan inte hänger sig
+    lock: async (name, acquireTimeout, fn) => {
+      if (!navigator.locks) return await fn();
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 3000);
+      try {
+        return await navigator.locks.request(name, { signal: ctl.signal }, async () => {
+          clearTimeout(t);
+          return await fn();
+        });
+      } catch (e) {
+        if (e && e.name === 'AbortError') return await fn();
+        throw e;
+      }
+    },
+  },
+});
  
 
 // ---------- R2-lagring ----------

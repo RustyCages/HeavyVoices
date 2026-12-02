@@ -195,6 +195,7 @@ let game = 'draw', rounds = 1, turnSec = 80, optv = {};
 
 // ---------- meny & inställningar ----------
 $('gameTiles').innerHTML = Object.values(GAMES).map(g => `<button type="button" class="party-tile" data-game="${g.id}"><span class="emo">${g.emo}</span><h3>${esc(g.name.replace(/^\S+\s/, ''))}</h3><p>${esc(g.desc)}</p></button>`).join('');
+$('gameTiles').insertAdjacentHTML('beforeend', `<a class="party-tile" href="/medlem/party-tidslinje.html"><span class="emo">🕰️</span><h3>Tidslinjen</h3><p>Lyssna och placera låten rätt i tiden – först till 8 kort vinner.</p></a>`);
 $('plugSections').innerHTML = Object.keys(window.HVGames || {}).map(k => `<section id="g-${k}" hidden>
     <div class="party-top"><button type="button" class="btn-outline" data-quit>✕ Avsluta</button><span class="text-muted">${esc(GAMES[k].name)} · Kod <span class="gcode"></span></span></div>
     <div class="gbody"></div></section>`).join('');

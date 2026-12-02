@@ -69,6 +69,20 @@
   .tempUntil.expired { color: #f87171; }
   .ib-dot { display: inline-block; width: 0.62rem; height: 0.62rem; margin-left: 0.5rem; border-radius: 50%; background: #facc15; vertical-align: middle; box-shadow: 0 0 0 3px rgba(250,204,21,0.28); }
 </style>
+<style>
+  .hv-spin { display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: hv-spin .8s linear infinite; vertical-align: -0.15em; margin-right: .55em; }
+  @keyframes hv-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .hv-spin { animation-duration: 2.4s; } }
+</style>
+<script>
+// Om något går sönder medan listan laddar: visa felet i stället för att stå kvar på "Laddar"
+window.addEventListener('error', function (e) {
+  var tb = document.getElementById('membersTableBody');
+  if (tb && tb.querySelector('.hv-spin')) {
+    tb.innerHTML = '<tr><td colspan="10" class="error">Sidan kunde inte laddas: ' + String(e.message || 'okänt fel').replace(/</g, '&lt;') + '. Ladda om sidan.</td></tr>';
+  }
+});
+</script>
 </head>
   
 <body>
@@ -164,7 +178,7 @@
           </tr>
         </thead>
         <tbody id="membersTableBody">
-          <tr><td colspan="10" class="text-muted">Laddar...</td></tr>
+          <tr><td colspan="10" class="text-muted"><span class="hv-spin"></span>Laddar medlemmar…</td></tr>
         </tbody>
       </table>
     </div>
@@ -277,7 +291,10 @@ async function loadMembers(attempt = 0) {
       new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))
     ]);
   } catch (e) {
-    if (attempt < 1) return loadMembers(attempt + 1);
+    if (attempt < 1) {
+      tbody.innerHTML = '<tr><td colspan="10" class="text-muted"><span class="hv-spin"></span>Tar längre tid än vanligt – försöker igen…</td></tr>';
+      return loadMembers(attempt + 1);
+    }
     tbody.innerHTML = '<tr><td colspan="10" class="error">Medlemslistan svarar inte. <button type="button" class="btn-outline" onclick="location.reload()">Ladda om sidan</button></td></tr>';
     return;
   }
@@ -299,10 +316,9 @@ async function loadMembers(attempt = 0) {
 
 
 // ---------- Skickat ----------
-const sentDlg = document.getElementById('sentDlg');
 async function loadSent() {
   const list = document.getElementById('sentList');
-  list.innerHTML = '<p class="muted">Hämtar…</p>';
+  list.innerHTML = '<p class="muted"><span class="hv-spin"></span>Hämtar…</p>';
   const { data, error } = await supabaseClient.from('sent_member_mails')
     .select('id, sender_name, subject, message, signature, attachments, recipients, sent_count, failed_count, created_at')
     .order('created_at', { ascending: false }).limit(100);
@@ -325,15 +341,16 @@ async function loadSent() {
     </details>`;
   }).join('');
 }
-document.querySelectorAll('.sentOpen').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); sentDlg.showModal(); loadSent(); }));
-document.getElementById('sentClose').addEventListener('click', () => sentDlg.close());
-document.getElementById('sentList').addEventListener('click', async e => {
+document.addEventListener('click', async e => {
+  const dlg = document.getElementById('sentDlg');
+  if (e.target.closest('.sentOpen')) { e.preventDefault(); e.stopPropagation(); dlg.showModal(); loadSent(); return; }
+  if (e.target.closest('#sentClose')) { dlg.close(); return; }
   const b = e.target.closest('.sentDel'); if (!b) return;
   if (!confirm('Ta bort utskicket från Skickat? Mejlen som redan skickats påverkas inte.')) return;
   const { error } = await supabaseClient.from('sent_member_mails').delete().eq('id', b.dataset.id);
   if (error) { alert('Kunde inte ta bort: ' + error.message); return; }
   loadSent();
-});
+}, true);
 
 // ---------- Födelsedagar ----------
 function bdayInfo(m) {

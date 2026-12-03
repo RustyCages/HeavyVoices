@@ -44,6 +44,10 @@
   .book-tools { display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.4rem; }
   .book-tools button { padding:0.3rem 0.7rem; font-size:0.85rem; }
   .book-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:0.35rem 1rem; }
+  .book-groups { display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center; font-size:0.88rem; margin:0.2rem 0 0.6rem; }
+  .book-groups[hidden] { display:none; }
+  .book-groups button { padding:0.25rem 0.7rem; font-size:0.82rem; }
+  .book-groups button[aria-pressed="true"] { background:var(--accent, #E5A968); color:#111317; border-color:var(--accent, #E5A968); }
   .book-form .book-person { display:flex; flex-direction:row; align-items:center; gap:0.5rem; color:var(--text); font-size:0.95rem; }
   .book-person input { width:auto; margin:0; }
   .form-status { margin:0 0 0.6rem; font-size:0.9rem; min-height:1.2em; color:var(--text-muted); }
@@ -122,6 +126,7 @@
           <button type="button" class="btn-outline" id="bAll">Välj alla</button>
           <button type="button" class="btn-outline" id="bNone">Rensa</button>
         </div>
+        <div class="book-groups" id="bGroups" hidden></div>
         <div class="book-list" id="bList"><p class="text-muted">Laddar medlemmar...</p></div>
       </fieldset>
       <p class="form-status" id="bStatus" role="status"></p>
@@ -620,10 +625,44 @@ async function loadMembers() {
     : '<p class="text-muted">Inga andra godkända medlemmar.</p>';
 }
 
-document.getElementById('bAll').addEventListener('click', () =>
-  document.querySelectorAll('#bList input[type=checkbox]').forEach(c => { c.checked = true; }));
-document.getElementById('bNone').addEventListener('click', () =>
-  document.querySelectorAll('#bList input[type=checkbox]').forEach(c => { c.checked = false; }));
+function clearGroupButtons() { document.querySelectorAll('#bGroups button').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+document.getElementById('bAll').addEventListener('click', () => {
+  document.querySelectorAll('#bList input[type=checkbox]').forEach(c => { c.checked = true; });
+  clearGroupButtons();
+});
+document.getElementById('bNone').addEventListener('click', () => {
+  document.querySelectorAll('#bList input[type=checkbox]').forEach(c => { c.checked = false; });
+  clearGroupButtons();
+});
+
+// Grupper (stämmor och arbetsgrupper): ett tryck markerar gruppens aktiva medlemmar, ett till avmarkerar dem
+let bookGroups = [];
+async function loadBookGroups() {
+  const box = document.getElementById('bGroups');
+  try {
+    const { data, error } = await supabaseClient.rpc('forum_groups');
+    bookGroups = !error && Array.isArray(data) ? data.filter(g => (g.members || []).some(id => id !== me.id)) : [];
+  } catch (e) { bookGroups = []; }   // bokningen fungerar ändå, bara utan gruppval
+  box.hidden = !bookGroups.length;
+  box.innerHTML = bookGroups.length
+    ? '<span class="text-muted">Lägg till en hel grupp:</span>' + bookGroups.map(g =>
+        `<button type="button" class="btn-outline" data-g="${escapeHtml(g.id)}" aria-pressed="false" title="${g.members.filter(id => id !== me.id).length} medlemmar">${escapeHtml(g.name)}</button>`).join('')
+    : '';
+}
+document.getElementById('bGroups').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-g]'); if (!btn) return;
+  const g = bookGroups.find(x => x.id === btn.dataset.g); if (!g) return;
+  const on = btn.getAttribute('aria-pressed') !== 'true';
+  btn.setAttribute('aria-pressed', String(on));
+  const still = new Set();
+  document.querySelectorAll('#bGroups button[aria-pressed="true"]').forEach(b => {
+    const gg = bookGroups.find(x => x.id === b.dataset.g); if (gg) gg.members.forEach(id => still.add(id));
+  });
+  g.members.forEach(id => {
+    const cb = document.querySelector('#bList input[type=checkbox][value="' + id + '"]');
+    if (cb) cb.checked = on ? true : still.has(id);
+  });
+});
 
 document.getElementById('bookForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -661,6 +700,7 @@ document.getElementById('bookForm').addEventListener('submit', async (e) => {
     e.target.reset();
     bTitle.value = 'Möte';
     document.querySelectorAll('#bList input:checked').forEach(c => { c.checked = false; });
+    clearGroupButtons();
     await loadEvents();
   } catch (err) {
     setStatus('bStatus', err.message || 'Något gick fel.', true);
@@ -847,6 +887,21 @@ if (document.documentElement.getAttribute('data-ui') === 'stram') {
   if (bc && mp) mp.prepend(bc);
 }
 
+// ---------- Boka möte: knappen överst och länken #boka (från adminkalendern) öppnar bokningsformuläret ----------
+function openBooking() {
+  switchTab('mote');
+  const bc = document.getElementById('bookCard'); if (!bc) return;
+  bc.open = true;
+  setTimeout(() => {
+    bc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const t = document.getElementById('bTitle'); if (t) t.focus({ preventScroll: true });
+  }, 100);
+}
+const bookTop = document.getElementById('bookTopBtn');
+if (bookTop) bookTop.addEventListener('click', openBooking);
+window.addEventListener('hashchange', () => { if (location.hash === '#boka') openBooking(); });
+if (location.hash === '#boka') openBooking();
+
 // ---------- Prenumerera i telefonen ----------
 async function initSync(reset) {
   const inp = document.getElementById('syncUrl');
@@ -873,6 +928,7 @@ document.getElementById('syncReset').addEventListener('click', async () => {
   if (!me) return;
   document.getElementById('bDate').min = todayStockholm();
   await loadMembers();
+  loadBookGroups();
   await loadEvents();
 })();
 </script>

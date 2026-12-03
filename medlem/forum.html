@@ -46,6 +46,9 @@
   .forum-members { max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:0.5rem; padding:0.3rem 0.6rem; }
   .forum-members label { display:flex; align-items:center; gap:0.5rem; padding:0.35rem 0; margin:0; cursor:pointer; }
   .forum-members label[hidden] { display:none; }
+  .forum-groups { display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center; font-size:0.88rem; }
+  .forum-groups button { padding:0.25rem 0.7rem; font-size:0.82rem; }
+  .forum-groups button[aria-pressed="true"] { background:var(--gold, #E5A968); color:#111317; border-color:var(--gold, #E5A968); }
   .forum-badge { display:inline-block; font-size:0.78rem; font-weight:500; padding:0.1rem 0.5rem; margin-left:0.5rem; border:1px solid var(--border); border-radius:999px; color:var(--text-muted); vertical-align:middle; }
   .forum-follow-row { display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; margin-top:0.6rem; font-size:0.85rem; }
   .forum-follow { font-size:0.85rem; padding:0.3rem 0.7rem; }
@@ -88,7 +91,8 @@ const MAX_FILES = 10;
 
 let me = null;
 let posts = [];   // alla inlägg som den inloggade får se (RLS)
-let medlemmar = [];   // godkända medlemmar {id, name}, för mottagarlistan och namn i märket
+let medlemmar = [];
+let grupper = [];     // grupper att välja som mottagare: {id, name, members:[id]}   // godkända medlemmar {id, name}, för mottagarlistan och namn i märket
 // Trådar som användaren har fällt ihop – sparas i webbläsaren så att det gäller även efter omladdning
 const STANGDA_KEY = 'hv-forum-stangda';
 const stangda = new Set((() => { try { return JSON.parse(localStorage.getItem(STANGDA_KEY)) || []; } catch { return []; } })());
@@ -170,6 +174,13 @@ async function loadMembers() {
   medlemmar = data || [];
 }
 
+async function loadGroups() {
+  try {
+    const { data, error } = await supabaseClient.rpc('forum_groups');
+    grupper = !error && Array.isArray(data) ? data.filter(g => (g.members || []).length) : [];
+  } catch (e) { grupper = []; }   // forumet fungerar ändå, bara utan gruppval
+}
+
 const memberName = id => (medlemmar.find(m => m.id === id) || {}).name || 'okänd';
 
 // Märke vid rubriken för trådar som inte är öppna för alla
@@ -211,9 +222,10 @@ function renderPosts() {
         <strong>Vem ser tråden?</strong>
         <label><input type="radio" name="visibility" value="alla" checked> Alla medlemmar</label>
         <label><input type="radio" name="visibility" value="korledning"> Körledningen</label>
-        <label><input type="radio" name="visibility" value="valda"> Valda medlemmar</label>
+        <label><input type="radio" name="visibility" value="valda"> Valda medlemmar eller grupper</label>
       </div>
       <div class="forum-picker" hidden>
+        ${grupper.length ? `<div class="forum-groups"><span class="text-muted">Lägg till en hel grupp:</span>${grupper.map(g => `<button type="button" class="btn-outline forum-grp" data-g="${g.id}" aria-pressed="false" title="${g.members.filter(id => id !== me.id).length} medlemmar">${escapeHtml(g.name)}</button>`).join('')}</div>` : ''}
         <input type="search" class="forum-search" placeholder="Sök medlem…">
         <div class="forum-members">${medlemmar.filter(m => m.id !== me.id).map(m =>
           `<label><input type="checkbox" class="forum-recipient" value="${m.id}"> ${escapeHtml(m.name)}</label>`).join('') || '<p class="text-muted">Inga andra medlemmar hittades.</p>'}</div>
@@ -341,6 +353,21 @@ document.getElementById('forumBody').addEventListener('change', (e) => {
   form.querySelector('.forum-picker').hidden = e.target.value !== 'valda';
 });
 
+// Gruppknapp: markerar (eller avmarkerar) gruppens medlemmar i mottagarlistan
+document.getElementById('forumBody').addEventListener('click', (e) => {
+  const btn = e.target.closest && e.target.closest('.forum-grp'); if (!btn) return;
+  const picker = btn.closest('.forum-picker');
+  const g = grupper.find(x => x.id === btn.dataset.g); if (!g) return;
+  const on = btn.getAttribute('aria-pressed') !== 'true';
+  btn.setAttribute('aria-pressed', String(on));
+  const stillPressed = new Set();
+  picker.querySelectorAll('.forum-grp[aria-pressed="true"]').forEach(b => { const gg = grupper.find(x => x.id === b.dataset.g); if (gg) gg.members.forEach(id => stillPressed.add(id)); });
+  g.members.forEach(id => {
+    const cb = picker.querySelector('.forum-recipient[value="' + id + '"]');
+    if (cb) cb.checked = on ? true : stillPressed.has(id);
+  });
+});
+
 document.getElementById('forumBody').addEventListener('input', (e) => {
   if (!e.target.matches('.forum-search')) return;
   const q = e.target.value.trim().toLowerCase();
@@ -375,6 +402,7 @@ document.getElementById('forumBody').addEventListener('click', (e) => {
   me = await requireAuth();
   if (!me) return;
   await loadMembers();
+  await loadGroups();
   await loadFollows();
   await loadPosts();
 })();

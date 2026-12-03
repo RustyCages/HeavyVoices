@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grupper — Heavy Voices Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed&family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/ui-mode.js"></script>
+<style>
+  .card.static:hover { transform: none; border-color: var(--border); box-shadow: var(--card-shadow); }
+  .muted { color: var(--text-muted); font-size: 0.85rem; }
+  .grp-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  .grp-head h3 { margin: 0; }
+  .grp-head .n { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .grp-head .sp { flex: 1; }
+  .pills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.7rem 0 0; }
+  .pill { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid var(--border); font-size: 0.85rem; }
+  .pill button { background: transparent; border: 0; color: var(--text-muted); padding: 0 0.15rem; font-size: 0.85rem; cursor: pointer; box-shadow: none; }
+  .pill button:hover { color: #f87171; background: transparent; }
+  .addrow { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.8rem; align-items: center; }
+  .addrow select { flex: 1; min-width: 12rem; max-width: 22rem; margin: 0; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.4rem 0.5rem; }
+  .tag { display: inline-block; padding: 0 0.5rem; border-radius: 999px; border: 1px solid var(--border); font-size: 0.72rem; color: var(--text-muted); }
+  .tag.arb { border-color: var(--accent); color: var(--accent); }
+  #status { min-height: 1.2rem; }
+</style>
+</head>
+<body>
+<header class="site-header site-header--small"><a href="/admin/" class="site-logo-link" aria-label="Heavy Voices – till startsidan"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
+<div class="container">
+  <a href="/admin/" class="back-btn" id="backLink">&larr; Tillbaka</a>
+  <h1>Grupper</h1>
+  <p class="muted" style="margin-top:0">Stämmorna följer fältet Stämma för varje medlem. Arbetsgrupperna lägger du till och tar bort medlemmar i här. En medlem kan vara med i flera grupper.</p>
+  <p class="muted" id="status"><span style="display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-0.15em"></span> Laddar grupper…</p>
+  <div id="groups"></div>
+</div>
+<style>@keyframes sp { to { transform: rotate(360deg); } }</style>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+let me = null, isAdmin = false;
+let groups = [], people = [], ms = new Map();   // ms: group_id -> Set(member_id)
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'sv');
+
+async function load() {
+  let res;
+  try {
+    res = await Promise.race([supabaseClient.rpc('groups_overview'), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+  } catch (e) {
+    $('status').innerHTML = '<span class="error">Svarar inte. <button type="button" class="btn-outline" onclick="location.reload()">Ladda om sidan</button></span>';
+    return;
+  }
+  if (res.error) { $('status').innerHTML = '<span class="error">Kunde inte hämta grupper: ' + esc(res.error.message) + '</span>'; return; }
+  groups = res.data.groups || []; people = res.data.members || []; ms = new Map();
+  groups.forEach(g => ms.set(g.id, new Set()));
+  (res.data.memberships || []).forEach(x => { if (ms.has(x.group_id)) ms.get(x.group_id).add(x.member_id); });
+  $('status').textContent = '';
+  render();
+}
+
+function render() {
+  const byId = new Map(people.map(p => [p.id, p]));
+  $('groups').innerHTML = groups.map(g => {
+    const arb = g.kind === 'arbete';
+    const ids = [...(ms.get(g.id) || [])].map(id => byId.get(id)).filter(Boolean).sort(byName);
+    const free = people.filter(p => !(ms.get(g.id) || new Set()).has(p.id)).sort(byName);
+    return `<div class="card static" style="margin-top:1rem" data-g="${g.id}">
+      <div class="grp-head">
+        <h3>${esc(g.name)}</h3><span class="n">${ids.length} st</span>
+        <span class="tag ${arb ? 'arb' : ''}">${arb ? 'Arbetsgrupp' : 'Stämma'}</span>
+        <span class="sp"></span>
+        ${isAdmin ? `<a class="btn btn-outline" href="/admin/medlemmar.html?grupp=${g.id}&mail=1" title="Öppnar Medlemmar med gruppen markerad och mejlrutan öppen" style="padding:.35rem .8rem;font-size:.85rem">✉ Maila gruppen</a>` : ''}
+      </div>
+      <div class="pills">${ids.length ? ids.map(p => `<span class="pill">${esc(p.name)}${p.status === 'paused' ? ' <span class="muted">(pausad)</span>' : ''}${arb ? `<button type="button" data-rm="${p.id}" title="Ta bort ${esc(p.name)} från gruppen" aria-label="Ta bort ${esc(p.name)}">✕</button>` : ''}</span>`).join('') : '<span class="muted">Inga medlemmar än.</span>'}</div>
+      ${arb ? `<div class="addrow"><select data-add aria-label="Lägg till i ${esc(g.name)}"><option value="">Lägg till medlem…</option>${free.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>`
+            : `<p class="muted" style="margin:.7rem 0 0">Följer fältet Stämma. Ändra en medlems stämma under Medlemmar.</p>`}
+    </div>`;
+  }).join('');
+}
+
+async function setMember(gid, mid, on) {
+  $('status').textContent = 'Sparar…';
+  const { error } = await supabaseClient.rpc('set_group_member', { p_group: gid, p_member: mid, p_on: on });
+  if (error) { $('status').innerHTML = '<span class="error">Kunde inte spara: ' + esc(error.message) + '</span>'; return; }
+  const s = ms.get(gid); on ? s.add(mid) : s.delete(mid);
+  $('status').textContent = 'Sparat ✓';
+  setTimeout(() => { if ($('status').textContent === 'Sparat ✓') $('status').textContent = ''; }, 2000);
+  render();
+}
+$('groups').addEventListener('change', (e) => {
+  const sel = e.target.closest('[data-add]'); if (!sel || !sel.value) return;
+  setMember(sel.closest('[data-g]').dataset.g, sel.value, true);
+});
+$('groups').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rm]'); if (!b) return;
+  setMember(b.closest('[data-g]').dataset.g, b.dataset.rm, false);
+});
+
+(async () => {
+  me = await requireAuth('stamledare');
+  if (!me) return;
+  isAdmin = me.role === 'admin';
+  load();
+})();
+</script>
+</body>
+</html>

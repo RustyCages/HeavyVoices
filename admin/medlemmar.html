@@ -79,10 +79,18 @@
 window.addEventListener('error', function (e) {
   var tb = document.getElementById('membersTableBody');
   if (tb && tb.querySelector('.hv-spin')) {
-    tb.innerHTML = '<tr><td colspan="10" class="error">Sidan kunde inte laddas: ' + String(e.message || 'okänt fel').replace(/</g, '&lt;') + '. Ladda om sidan.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="11" class="error">Sidan kunde inte laddas: ' + String(e.message || 'okänt fel').replace(/</g, '&lt;') + '. Ladda om sidan.</td></tr>';
   }
 });
 </script>
+<style>
+  .gchips { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; min-width: 9rem; }
+  .gchip { display: inline-block; padding: 0 0.5rem; border-radius: 999px; border: 1px solid var(--border); font-size: 0.75rem; line-height: 1.55; white-space: nowrap; color: var(--text-muted); }
+  .gchip.arb { border-color: var(--accent); color: var(--accent); }
+  .grpEdit { padding: 0 0.45rem; font-size: 0.8rem; line-height: 1.5; border-radius: 999px; }
+  #grpList label { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; cursor: pointer; }
+  #grpList input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
+</style>
 </head>
   
 <body>
@@ -142,6 +150,7 @@ window.addEventListener('error', function (e) {
     <div class="tabs" id="statusTabs" role="group" aria-label="Visa medlemmar efter status"></div>
     <div class="listbar">
       <input type="search" id="memberSearch" placeholder="Sök namn, e-post eller stämma" aria-label="Sök medlemmar">
+      <select id="groupFilter" aria-label="Visa en grupp"><option value="">Alla grupper</option></select>
       <span class="muted" id="listCount"></span>
     </div>
     <div class="bulkbar" id="bulkBar">
@@ -162,6 +171,7 @@ window.addEventListener('error', function (e) {
       <button type="button" class="btn-outline" id="selAllBtn" title="Alla med status Aktiv, oavsett flik">Alla aktiva</button>
       <button type="button" class="btn-outline" id="selVisibleBtn">Alla i listan</button>
       <button type="button" class="btn-outline" id="selUnpaidBtn" title="Aktiva som inte betalat">Ej betalt</button>
+      <select id="selGroup" aria-label="Markera en grupp" title="Markerar aktiva medlemmar i gruppen, redo att maila"><option value="">Markera grupp…</option></select>
       <button type="button" class="btn-outline" id="selNoneBtn">Inga</button>
       <span style="flex: 1;"></span>
       <button type="button" class="btn-outline" onclick="location.href='/admin/inkorg.html'" title="Mejl till info@heavyvoices.se">Inkorg<span id="inboxUnread2"></span></button>
@@ -174,11 +184,11 @@ window.addEventListener('error', function (e) {
         <thead>
           <tr>
             <th class="col-check"><input type="checkbox" id="checkAll" title="Markera alla"></th>
-            <th class="sortable" data-sort="name">Namn</th><th class="sortable" data-sort="email">E-post</th><th class="sortable" data-sort="stamma">Stämma</th><th title="Visas dolt. Tryck på Visa för att se hela. Varje visning loggas.">Personnr</th><th class="sortable col-paid" data-sort="fee_paid">Betald</th><th class="sortable col-reg" data-sort="created_at" title="När kontot skapades (registrering eller inbjudan)">Registrerad</th><th class="sortable" data-sort="status">Status</th><th class="sortable" data-sort="role">Roll</th><th></th>
+            <th class="sortable" data-sort="name">Namn</th><th class="sortable" data-sort="email">E-post</th><th class="sortable" data-sort="stamma">Stämma</th><th title="Stämmorna följer fältet Stämma. Arbetsgrupperna ändrar du med pennan.">Grupper</th><th title="Visas dolt. Tryck på Visa för att se hela. Varje visning loggas.">Personnr</th><th class="sortable col-paid" data-sort="fee_paid">Betald</th><th class="sortable col-reg" data-sort="created_at" title="När kontot skapades (registrering eller inbjudan)">Registrerad</th><th class="sortable" data-sort="status">Status</th><th class="sortable" data-sort="role">Roll</th><th></th>
           </tr>
         </thead>
         <tbody id="membersTableBody">
-          <tr><td colspan="10" class="text-muted"><span class="hv-spin"></span>Laddar medlemmar…</td></tr>
+          <tr><td colspan="11" class="text-muted"><span class="hv-spin"></span>Laddar medlemmar…</td></tr>
         </tbody>
       </table>
     </div>
@@ -233,6 +243,92 @@ window.addEventListener('error', function (e) {
 let currentUserId = null;
 let currentMember = null;
 let members = [];
+// ---------- Grupper ----------
+// Stämmorna (Sopran, Alt, Tenor, Bas) följer fältet Stämma. Arbetsgrupperna redigeras här (admin och stämledare).
+let groupsList = [];                 // [{id, name, kind, stamma}]
+const memberGroups = new Map();      // member_id -> Set(group_id)
+let groupFilterId = '';
+let groupsDeepLinkDone = false;
+let selGroupInfo = null;             // { name, ids } – visar gruppens namn som mottagare så länge markeringen är oförändrad
+const inGroup = (memberId, gid) => !!(memberGroups.get(memberId) && memberGroups.get(memberId).has(gid));
+function groupsOf(m) { return groupsList.filter(g => inGroup(m.id, g.id)); }
+function groupNames(m) { return groupsOf(m).map(g => g.name).join(', '); }
+function groupChips(m) {
+  return groupsOf(m).map(g => `<span class="gchip ${g.kind === 'arbete' ? 'arb' : ''}">${esc(g.name)}</span>`).join('');
+}
+async function loadGroups() {
+  try {
+    const res = await Promise.race([supabaseClient.rpc('groups_overview'), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]);
+    if (res.error || !res.data) throw new Error(res.error ? res.error.message : 'tomt svar');
+    groupsList = res.data.groups || [];
+    memberGroups.clear();
+    (res.data.memberships || []).forEach(x => { if (!memberGroups.has(x.member_id)) memberGroups.set(x.member_id, new Set()); memberGroups.get(x.member_id).add(x.group_id); });
+  } catch (e) {
+    console.error('Kunde inte hämta grupper:', e);   // listan fungerar ändå, bara utan grupper
+  }
+  fillGroupSelects();
+  applyGroupDeepLink();
+}
+function fillGroupSelects() {
+  const opts = groupsList.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  const f = document.getElementById('groupFilter'), s = document.getElementById('selGroup');
+  if (f) { f.innerHTML = '<option value="">Alla grupper</option>' + opts; f.value = groupFilterId; }
+  if (s) s.innerHTML = '<option value="">Markera grupp…</option>' + opts;
+}
+// Länk från grupphanteringen: medlemmar.html?grupp=<id>&mail=1 markerar gruppen och öppnar mejlrutan
+function applyGroupDeepLink() {
+  if (groupsDeepLinkDone || !groupsList.length) return;
+  groupsDeepLinkDone = true;
+  const sp = new URLSearchParams(location.search), gid = sp.get('grupp');
+  if (!gid || !groupsList.some(g => g.id === gid)) return;
+  groupFilterId = gid; tab = 'approved';
+  const f = document.getElementById('groupFilter'); if (f) f.value = gid;
+  selectGroup(gid, sp.get('mail') === '1');
+}
+function selectGroup(gid, openMail) {
+  selectWhere(m => m.status === 'approved' && inGroup(m.id, gid));
+  const g = groupsList.find(x => x.id === gid);
+  selGroupInfo = { name: g ? g.name : 'Gruppen', ids: new Set(selected) };
+  updateSelectionUi();
+  if (openMail) {
+    const d = document.getElementById('mailCard'); d.open = true;
+    setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+  }
+}
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'groupFilter') { groupFilterId = e.target.value; renderMembers(); }
+  else if (e.target.id === 'selGroup') {
+    const gid = e.target.value; if (!gid) return;
+    selectGroup(gid, false);
+    e.target.value = '';
+  }
+});
+let grpEditId = null;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('.grpEdit'); if (!b) return;
+  const m = members.find(x => x.id === b.dataset.id); if (!m) return;
+  grpEditId = m.id;
+  document.getElementById('grpTitle').textContent = 'Grupper: ' + m.name;
+  const arb = groupsList.filter(g => g.kind === 'arbete');
+  document.getElementById('grpList').innerHTML = arb.map(g => `<label><input type="checkbox" value="${g.id}" ${inGroup(m.id, g.id) ? 'checked' : ''}> ${esc(g.name)}</label>`).join('') || '<p class="muted">Inga arbetsgrupper.</p>';
+  document.getElementById('grpStamma').textContent = m.stamma ? `Stämman (${m.stamma}) sätts i kolumnen Stämma.` : 'Ingen stämma vald. Välj i kolumnen Stämma.';
+  document.getElementById('grpError').textContent = '';
+  document.getElementById('grpDlg').showModal();
+});
+document.addEventListener('click', async (e) => {
+  if (e.target.id === 'grpCancel') { document.getElementById('grpDlg').close(); return; }
+  if (e.target.id !== 'grpSave') return;
+  const btn = e.target, err = document.getElementById('grpError');
+  const ids = [...document.querySelectorAll('#grpList input:checked')].map(i => i.value);
+  btn.disabled = true; err.textContent = '';
+  const { error } = await supabaseClient.rpc('set_member_groups', { p_member: grpEditId, p_groups: ids });
+  btn.disabled = false;
+  if (error) { err.textContent = 'Kunde inte spara: ' + error.message; return; }
+  document.getElementById('grpDlg').close();
+  await loadGroups(); renderMembers();
+  if (typeof toast === 'function') toast('Grupper sparade ✓');
+});
+
 const selected = new Set();
 
 const STATUS_LABELS = { pending: 'Väntar', approved: 'Aktiv', paused: 'Pausad', queue: 'Kö', ended: 'Avslutad' };
@@ -292,20 +388,21 @@ async function loadMembers(attempt = 0) {
     ]);
   } catch (e) {
     if (attempt < 1) {
-      tbody.innerHTML = '<tr><td colspan="10" class="text-muted"><span class="hv-spin"></span>Tar längre tid än vanligt – försöker igen…</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="11" class="text-muted"><span class="hv-spin"></span>Tar längre tid än vanligt – försöker igen…</td></tr>';
       return loadMembers(attempt + 1);
     }
-    tbody.innerHTML = '<tr><td colspan="10" class="error">Medlemslistan svarar inte. <button type="button" class="btn-outline" onclick="location.reload()">Ladda om sidan</button></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="11" class="error">Medlemslistan svarar inte. <button type="button" class="btn-outline" onclick="location.reload()">Ladda om sidan</button></td></tr>';
     return;
   }
   const { data, error } = res;
 
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="10" class="error">Kunde inte hämta medlemmar: ${esc(error.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="11" class="error">Kunde inte hämta medlemmar: ${esc(error.message)}</td></tr>`;
     return;
   }
 
   members = data || [];
+  await loadGroups();
   await loadPnOverview();
   renderBirthdays();
   // släng markeringar för medlemmar som inte finns kvar
@@ -542,7 +639,7 @@ function renderMembers() {
   document.getElementById('listCount').textContent = list.length === members.length ? '' : `Visar ${list.length} av ${members.length}`;
 
   if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="10" class="text-muted">${members.length ? 'Inga medlemmar matchar.' : 'Inga medlemmar än.'}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="11" class="text-muted">${members.length ? 'Inga medlemmar matchar.' : 'Inga medlemmar än.'}</td></tr>`;
     updateSummary();
     updateSelectionUi();
     return;
@@ -562,6 +659,7 @@ function renderMembers() {
       <td>${esc(m.name)}${req}</td>
       <td>${esc(m.email || '—')}</td>
       <td><select data-id="${m.id}" class="stammaSelect" aria-label="Stämma för ${esc(m.name)}">${stammaOptions(m.stamma)}</select></td>
+      <td><div class="gchips">${groupChips(m)}<button type="button" class="btn-outline grpEdit" data-id="${m.id}" title="Ändra arbetsgrupper för ${esc(m.name)}" aria-label="Ändra grupper för ${esc(m.name)}">✎</button></div></td>
       <td class="pnCell" style="white-space:nowrap;font-variant-numeric:tabular-nums">${pnMap.has(m.id) ? `<span class="pnVal" data-id="${m.id}">${esc(pnMap.get(m.id))}-••••</span> <button type="button" class="btn-outline pnShow" data-id="${m.id}" style="padding:.1rem .45rem;font-size:.75rem">Visa</button>` : '<span class="text-muted">—</span>'}</td>
       <td class="col-paid">
         <input type="checkbox" class="paidCheck" data-id="${m.id}" ${m.fee_paid ? 'checked' : ''} title="${m.fee_paid && m.fee_paid_at ? 'Betald ' + fmtDate(m.fee_paid_at) : 'Ej betald'}" aria-label="Avgift betald för ${esc(m.name)}">
@@ -729,7 +827,8 @@ const inTab = (m, k) => k === 'all' || (k === 'temp' ? isTempMember(m) : m.statu
 function visibleMembers() {
   const q = query.trim().toLowerCase();
   return members.filter(m => inTab(m, tab) &&
-    (!q || [m.name, m.email, m.stamma].some(v => String(v || '').toLowerCase().includes(q))));
+    (!groupFilterId || inGroup(m.id, groupFilterId)) &&
+    (!q || [m.name, m.email, m.stamma, groupNames(m)].some(v => String(v || '').toLowerCase().includes(q))));
 }
 function renderTabs() {
   const el = document.getElementById('statusTabs');
@@ -781,7 +880,8 @@ document.getElementById('bulkMailBtn').addEventListener('click', () => {
 function updateSelectionUi() {
   const selectable = visibleMembers().filter(m => m.email);
   const n = selected.size;
-  document.getElementById('mailRecipients').textContent = n ? `${n} markerad${n === 1 ? '' : 'e'}` : 'inga markerade';
+  const sameAsGroup = selGroupInfo && n === selGroupInfo.ids.size && [...selected].every(id => selGroupInfo.ids.has(id));
+  document.getElementById('mailRecipients').textContent = sameAsGroup ? `${selGroupInfo.name}: ${n} mottagare` : (n ? `${n} markerad${n === 1 ? '' : 'e'}` : 'inga markerade');
   document.getElementById('bulkBar').classList.toggle('on', n > 0);
   document.getElementById('bulkN').textContent = n;
   document.getElementById('mailSummaryN').textContent = n ? `${n} mottagare markerade` : '';
@@ -817,9 +917,9 @@ function csvCell(v) {
 document.getElementById('exportCsvBtn').addEventListener('click', () => {
   const rows = selected.size ? members.filter(m => selected.has(m.id)) : members;
   if (!rows.length) { alert('Det finns inga medlemmar att exportera.'); return; }
-  const header = ['Namn', 'E-post', 'Stämma', 'Registrerad', 'Status', 'Roll', 'Avgift betald', 'Betald datum'];
+  const header = ['Namn', 'E-post', 'Stämma', 'Grupper', 'Registrerad', 'Status', 'Roll', 'Avgift betald', 'Betald datum'];
   const lines = rows.map(m => [
-    m.name, m.email, m.stamma, m.created_at ? fmtDate(m.created_at) : '', STATUS_LABELS[m.status] || m.status,
+    m.name, m.email, m.stamma, groupNames(m), m.created_at ? fmtDate(m.created_at) : '', STATUS_LABELS[m.status] || m.status,
     m.role === 'admin' ? 'Admin' : (m.stamledare ? 'Stämledare' : 'Medlem'),
     m.fee_paid ? 'Ja' : 'Nej', m.fee_paid ? fmtDate(m.fee_paid_at) : ''
   ].map(csvCell).join(';'));
@@ -1248,6 +1348,16 @@ document.getElementById('inviteForm').addEventListener('submit', async (e) => {
   <div id="sentList"></div>
 </dialog>
 
+<dialog id="grpDlg" style="max-width:420px;width:92vw;border:1px solid var(--border,#374151);border-radius:12px;background:var(--card-bg,#1f2937);color:inherit;padding:1.2rem">
+  <h3 style="margin:0 0 .4rem" id="grpTitle">Grupper</h3>
+  <p class="muted" style="margin:0 0 .6rem;font-size:.85rem" id="grpStamma"></p>
+  <div id="grpList"></div>
+  <p class="error" id="grpError"></p>
+  <div style="display:flex;gap:.6rem;justify-content:flex-end;margin-top:.8rem">
+    <button type="button" class="btn-outline" id="grpCancel">Avbryt</button>
+    <button type="button" id="grpSave">Spara</button>
+  </div>
+</dialog>
 <dialog id="editDlg" style="max-width:420px;width:92vw;border:1px solid var(--border,#374151);border-radius:12px;background:var(--card-bg,#1f2937);color:inherit;padding:1.2rem">
   <form id="editForm" method="dialog">
     <h3 style="margin:0 0 .8rem">Redigera medlem</h3>

@@ -914,20 +914,33 @@ function csvCell(v) {
   return /[";\n\r]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
 }
 
-document.getElementById('exportCsvBtn').addEventListener('click', () => {
+document.getElementById('exportCsvBtn').addEventListener('click', async () => {
   const rows = selected.size ? members.filter(m => selected.has(m.id)) : members;
   if (!rows.length) { alert('Det finns inga medlemmar att exportera.'); return; }
+  // Personnummer är frivilligt i exporten, hämtas i ett anrop och loggas i databasen (action 'export')
+  let pnById = null;
+  if (confirm('Ta med personnummer i filen?\n\nOK = ja (loggas för varje medlem, filen är känslig och ska raderas efter användning)\nAvbryt = nej')) {
+    const { data, error } = await supabaseClient.rpc('admin_export_personnummer', { p_members: rows.map(m => m.id) });
+    if (error) { alert('Kunde inte hämta personnummer: ' + error.message); return; }
+    pnById = new Map((data || []).map(r => [r.member_id, r.personnummer]));
+  }
   const header = ['Namn', 'E-post', 'Stämma', 'Grupper', 'Registrerad', 'Status', 'Roll', 'Avgift betald', 'Betald datum'];
-  const lines = rows.map(m => [
-    m.name, m.email, m.stamma, groupNames(m), m.created_at ? fmtDate(m.created_at) : '', STATUS_LABELS[m.status] || m.status,
-    m.role === 'admin' ? 'Admin' : (m.stamledare ? 'Stämledare' : 'Medlem'),
-    m.fee_paid ? 'Ja' : 'Nej', m.fee_paid ? fmtDate(m.fee_paid_at) : ''
-  ].map(csvCell).join(';'));
+  if (pnById) header.splice(2, 0, 'Personnummer');
+  const lines = rows.map(m => {
+    const cells = [
+      m.name, m.email, m.stamma, groupNames(m), m.created_at ? fmtDate(m.created_at) : '', STATUS_LABELS[m.status] || m.status,
+      m.role === 'admin' ? 'Admin' : (m.stamledare ? 'Stämledare' : 'Medlem'),
+      m.fee_paid ? 'Ja' : 'Nej', m.fee_paid ? fmtDate(m.fee_paid_at) : ''
+    ];
+    // Personnummer som text med ledande ' skulle ändra värdet; ="…" hindrar Excel från att tolka det som tal
+    if (pnById) cells.splice(2, 0, pnById.get(m.id) ? '="' + pnById.get(m.id) + '"' : '');
+    return cells.map(csvCell).join(';');
+  });
   const csv = '\uFEFF' + [header.join(';'), ...lines].join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `heavy-voices-medlemmar-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `heavy-voices-medlemmar-${new Date().toISOString().slice(0, 10)}${pnById ? '-med-personnummer' : ''}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
 });

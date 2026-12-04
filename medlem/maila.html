@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maila medlemmar — Heavy Voices</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed&family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/ui-mode.js"></script>
+<style>
+  .mail-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:0.6rem; }
+  .mail-grid input[type=text], .mail-grid textarea { width:100%; min-width:0; box-sizing:border-box; }
+  .mail-grid textarea { min-height:10rem; resize:vertical; }
+  .chips { display:flex; flex-wrap:wrap; gap:0.4rem; margin:0.3rem 0 0.8rem; }
+  .chips button { font-size:0.85rem; padding:0.3rem 0.7rem; }
+  .chips button.on { background:var(--gold, #E5A968); color:#111317; }
+  .rcpt { max-height:16rem; overflow:auto; border:1px solid var(--border); border-radius:8px; padding:0.4rem 0.7rem; }
+  .rcpt label { display:flex; gap:0.5rem; align-items:center; padding:0.2rem 0; }
+  .rcpt input { width:auto; }
+  #mailStatus { min-height:1.2em; margin:0.6rem 0; font-size:0.92rem; color:var(--text-muted); }
+  #mailStatus.is-error { color:#f87171; }
+  #mailStatus.is-ok { color:#22c55e; }
+  .sent-item { padding:0.5rem 0; border-bottom:1px solid var(--border); font-size:0.9rem; }
+</style>
+</head>
+<body>
+<header class="site-header site-header--small"><a href="/medlem/" class="site-logo-link" aria-label="Heavy Voices – till startsidan"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
+<div class="container">
+  <a href="/medlem/" class="back-btn">&larr; Tillbaka</a>
+  <h1>Maila medlemmar</h1>
+  <p class="text-muted">För Organisationsgruppen. Välj en grupp eller enskilda medlemmar. Varje mottagare får ett eget mejl och ser inte de andras adresser. Svar går till info@heavyvoices.se. Du kan göra högst 10 utskick per dygn.</p>
+
+  <div id="denied" class="card static" hidden>Du har inte behörighet till den här sidan.</div>
+
+  <div id="mailBox" hidden>
+    <div class="card static">
+      <strong>Mottagare</strong>
+      <div class="chips" id="grpChips"></div>
+      <div class="chips"><button type="button" class="btn-outline" id="selAll">Alla medlemmar</button><button type="button" class="btn-outline" id="selNone">Rensa</button></div>
+      <div class="rcpt" id="rcptList"></div>
+      <p class="text-muted" id="rcptCount" style="margin:0.4rem 0 0;"></p>
+    </div>
+
+    <div class="card static mail-grid" style="margin-top:1rem;">
+      <input type="text" id="mSubject" placeholder="Ämne" maxlength="200">
+      <textarea id="mMessage" placeholder="Meddelande. Du kan använda {fornamn}, {namn} och {stamma}."></textarea>
+      <div><input type="file" id="mFiles" multiple style="max-width:100%;"><div class="text-muted" style="font-size:0.82rem;">Max 5 filer och 10 MB totalt. Med bilagor högst 100 mottagare.</div></div>
+      <div><button type="button" class="btn-gold" id="sendBtn">Skicka</button></div>
+      <p id="mailStatus" role="status"></p>
+    </div>
+
+    <div class="card static" style="margin-top:1rem;">
+      <strong>Dina senaste utskick</strong>
+      <div id="sentList" class="text-muted">Laddar...</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+let groups = [], members = [], memberships = [];
+const selected = new Set();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function status(t, cls) { const s = $('mailStatus'); s.textContent = t || ''; s.className = cls || ''; }
+
+function renderList() {
+  $('rcptList').innerHTML = members.map(m =>
+    '<label><input type="checkbox" data-id="' + m.id + '"' + (selected.has(m.id) ? ' checked' : '') + (m.has_email ? '' : ' disabled') + '> ' + esc(m.name) +
+    (m.stamma ? ' <span class="text-muted">· ' + esc(m.stamma) + '</span>' : '') + (m.has_email ? '' : ' <span class="text-muted">(saknar e-post)</span>') + '</label>').join('');
+  $('rcptList').querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
+    cb.checked ? selected.add(cb.dataset.id) : selected.delete(cb.dataset.id); updateCount();
+  }));
+  updateCount();
+}
+function updateCount() {
+  $('rcptCount').textContent = selected.size + ' ' + (selected.size === 1 ? 'mottagare vald' : 'mottagare valda');
+  $('grpChips').querySelectorAll('button').forEach(b => {
+    const ids = idsOfGroup(b.dataset.id); b.classList.toggle('on', ids.length > 0 && ids.every(i => selected.has(i)));
+  });
+}
+function idsOfGroup(gid) {
+  const ok = new Set(members.filter(m => m.has_email).map(m => m.id));
+  return memberships.filter(x => x.group_id === gid && ok.has(x.member_id)).map(x => x.member_id);
+}
+function renderGroups() {
+  $('grpChips').innerHTML = groups.map(g => {
+    const n = idsOfGroup(g.id).length;
+    return '<button type="button" class="btn-outline" data-id="' + g.id + '">' + esc(g.name) + ' (' + n + ')</button>';
+  }).join('');
+  $('grpChips').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    const ids = idsOfGroup(b.dataset.id), all = ids.length && ids.every(i => selected.has(i));
+    ids.forEach(i => all ? selected.delete(i) : selected.add(i));
+    renderList();
+  }));
+}
+$('selAll').addEventListener('click', () => { members.filter(m => m.has_email).forEach(m => selected.add(m.id)); renderList(); });
+$('selNone').addEventListener('click', () => { selected.clear(); renderList(); });
+
+function fileToB64(f) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
+}
+
+$('sendBtn').addEventListener('click', async () => {
+  const subject = $('mSubject').value.trim(), message = $('mMessage').value.trim();
+  if (!selected.size) return status('Välj minst en mottagare.', 'is-error');
+  if (!subject || !message) return status('Fyll i ämne och meddelande.', 'is-error');
+  if (!confirm('Skicka till ' + selected.size + ' ' + (selected.size === 1 ? 'person' : 'personer') + '?')) return;
+  const btn = $('sendBtn'); btn.disabled = true; status('Skickar...');
+  try {
+    const files = [...$('mFiles').files];
+    const attachments = [];
+    for (const f of files) attachments.push({ filename: f.name, content: await fileToB64(f) });
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 120000);
+    const res = await fetch(SUPABASE_URL + '/functions/v1/send-member-email', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Authorization': 'Bearer ' + session.access_token, 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject, message, member_ids: [...selected], attachments: attachments.length ? attachments : undefined })
+    });
+    clearTimeout(to);
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) { status(r.error || ('Fel ' + res.status), 'is-error'); return; }
+    status('Skickat till ' + r.sent + ' ' + (r.sent === 1 ? 'person' : 'personer') + (r.failed && r.failed.length ? '. Misslyckades: ' + r.failed.join(', ') : ' ✓'), r.failed && r.failed.length ? 'is-error' : 'is-ok');
+    $('mSubject').value = ''; $('mMessage').value = ''; $('mFiles').value = ''; selected.clear(); renderList(); loadSent();
+  } catch (e) {
+    status('Kunde inte skicka: ' + (e.name === 'AbortError' ? 'det tog för lång tid' : e.message), 'is-error');
+  } finally { btn.disabled = false; }
+});
+
+async function loadSent() {
+  const { data, error } = await supabaseClient.from('sent_member_mails').select('id, subject, sent_count, failed_count, created_at').order('created_at', { ascending: false }).limit(10);
+  const el = $('sentList');
+  if (error || !data || !data.length) { el.textContent = 'Inga utskick ännu.'; return; }
+  el.innerHTML = data.map(x => '<div class="sent-item"><strong>' + esc(x.subject) + '</strong><br><span class="text-muted">' +
+    new Date(x.created_at).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + x.sent_count + ' skickade' + (x.failed_count ? ', ' + x.failed_count + ' misslyckades' : '') + '</span></div>').join('');
+}
+
+(async function init() {
+  const me = await requireAuth();
+  if (!me) return;
+  const { data, error } = await supabaseClient.rpc('mail_compose_data');
+  if (error || !data) { $('denied').hidden = false; return; }
+  groups = data.groups || []; members = data.members || []; memberships = data.memberships || [];
+  $('mailBox').hidden = false;
+  renderGroups(); renderList(); loadSent();
+})();
+</script>
+</body>
+</html>

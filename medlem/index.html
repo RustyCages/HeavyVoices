@@ -273,6 +273,7 @@ async function forumDot(member) {
     showParty(member);
     forumDot(member);
     if (member.role !== 'admin') hemsidaLink(member);
+    mailLink(member);
     if (member.role !== 'admin' && member.stamledare) {
       const a = document.createElement('a');
       a.href = '/admin/';
@@ -306,6 +307,27 @@ async function hemsidaLink(member) {
     if (mer) {
       const li = document.createElement('li');
       li.innerHTML = '<a href="/admin/hemsida.html" class="hv-row">' + ic.replace(/22/g, '20') + '<span class="hv-row-t"><b>Hemsida</b><small>Nyheter och sidor på info.heavyvoices.se</small></span><span class="hv-chev"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></a>';
+      mer.insertBefore(li, mer.lastElementChild);
+    }
+  } catch (e) {}
+}
+
+// ---------- Organisationsgruppen och admin: länk till Maila medlemmar ----------
+async function mailLink(member) {
+  try {
+    const { data } = await supabaseClient.rpc('is_mail_sender');
+    if (data !== true) return;
+    const ic = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+    const classic = document.querySelector('.nav-list');
+    if (classic) {
+      const li = document.createElement('li');
+      li.innerHTML = '<a href="/medlem/maila.html" class="nav-item"><span class="card-icon-box">' + ic + '</span><span class="nav-item-text"><h3>Maila medlemmar</h3><p>Skicka mejl till grupper och medlemmar</p></span></a>';
+      classic.appendChild(li);
+    }
+    const mer = document.querySelector('.hv-sec-mer .hv-list');
+    if (mer) {
+      const li = document.createElement('li');
+      li.innerHTML = '<a href="/medlem/maila.html" class="hv-row">' + ic.replace(/22/g, '20') + '<span class="hv-row-t"><b>Maila medlemmar</b><small>Skicka mejl till grupper och medlemmar</small></span></a>';
       mer.insertBefore(li, mer.lastElementChild);
     }
   } catch (e) {}

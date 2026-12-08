@@ -44,6 +44,18 @@
   .mn-send-list label { display:flex; align-items:center; gap:0.4rem; font-size:0.9rem; }
   .mn-send-list input { width:auto; margin:0; }
   .mn-section { margin-top:2.5rem; }
+  .mn-section h3 { margin:1.6rem 0 0.4rem; font-size:1.05rem; }
+  .mn-types { display:flex; flex-wrap:wrap; gap:0.4rem; margin:0.6rem 0 0.4rem; }
+  .mn-types button { padding:0.3rem 0.8rem; font-size:0.85rem; }
+  .mn-types button.on { background:var(--accent); color:#111317; border-color:var(--accent); }
+  .md-form { border:1px solid var(--border); border-radius:8px; padding:0.8rem 0.9rem; margin-bottom:0.8rem; display:grid; gap:0.5rem; }
+  .md-form select, .md-form input[type=file] { width:100%; max-width:100%; box-sizing:border-box; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.45rem 0.6rem; }
+  .md-form label { display:flex; align-items:center; gap:0.4rem; font-size:0.9rem; }
+  .md-form label input { width:auto; margin:0; }
+  .md-item { border:1px solid var(--border); border-radius:8px; padding:0.6rem 0.9rem; margin-bottom:0.6rem; overflow:hidden; }
+  .md-name { font-weight:600; overflow-wrap:anywhere; }
+  .md-meta { color:var(--text-muted); font-size:0.82rem; margin-top:0.15rem; }
+  .md-badge { display:inline-block; font-size:0.72rem; padding:0.05rem 0.45rem; border:1px solid var(--accent); color:var(--accent); border-radius:999px; margin-right:0.35rem; }
   .mn-section input[type=search] { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.55rem 0.8rem; margin-bottom:0.8rem; }
   .event-date { font-family: 'Roboto Condensed', sans-serif; font-size: 1.15rem; min-width: 95px; }
   .event-actions { display: flex; flex-direction: column; gap: 0.35rem; min-width: 7.5rem; }
@@ -117,6 +129,133 @@
   .ax-card > summary { cursor: pointer; font-weight: 700; }
   .ax-types { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.2rem 0 0.8rem; font-size: 0.9rem; }
   .ax-types label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+  .ax-types input { width: auto; margin: 0; accent-color: var(--accent); }
+  .ax-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
+  .ax-presets button { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+  .ax-info { font-size: 0.85rem; color: var(--text-muted); margin: 0 0 0.8rem; }
+  .edit-btn { padding: 0.3rem 0.7rem; font-size: 0.85rem; background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+  .event-item.editing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #eventFormCard.editing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .scope-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; font-size: 0.9rem; }
+  .scope-row label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+  .scope-row input { width: auto; margin: 0; accent-color: var(--accent); }
+  .form-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .series-badge { font-size: 0.75rem; color: var(--text-muted); margin-left: 0.4rem; }
+  select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem 0.9rem; width: 100%; margin-bottom: 0.75rem; }
+</style>
+</head>
+<body>
+
+<header class="site-header site-header--small"><a href="/admin/" class="site-logo-link" aria-label="Heavy Voices – till startsidan"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
+<div class="container">
+
+  <a href="/admin/" class="back-btn">&larr; Tillbaka</a>
+  <h1>Kalender</h1>
+  <p style="margin:0 0 1rem;"><a href="https://meet.jit.si/HeavyVoices-Mote-k7r2q9" target="_blank" rel="noopener" class="btn btn-outline" title="Öppnar körens videomöte i Jitsi Meet (gratis, inget konto behövs för att delta)">📹 Videomöte</a> <a href="/medlem/kalender.html#boka" class="btn btn-outline" title="Boka ett möte, välj vilka medlemmar som ska vara med och redigera dina egna möten">📅 Boka möte</a></p>
+
+  <div class="card" id="eventFormCard">
+    <h3 id="formHeading">Lägg till händelse</h3>
+    <form id="addEventForm">
+      <div id="scopeWrap" hidden>
+        <p class="field-label" style="margin:0 0 0.35rem;">Händelsen ingår i en serie. Ändra:</p>
+        <div class="scope-row">
+          <label><input type="radio" name="evScope" value="one" checked> Bara detta tillfälle</label>
+          <label><input type="radio" name="evScope" value="all"> Alla tillfällen i serien</label>
+        </div>
+      </div>
+      <input type="text" id="evTitle" placeholder="Titel" required>
+      <select id="evType">
+        <option value="rep">Repetition</option>
+        <option value="konsert">Konsert</option>
+        <option value="ovrigt">Övrigt</option>
+      </select>
+      <label><span class="field-label">Datum</span>
+        <input type="date" id="evDate" required></label>
+      <div class="form-row time-row">
+        <div><span class="field-label">Från</span><div class="tp" data-target="evTime"></div><input type="hidden" id="evTime"></div>
+        <div><span class="field-label">Till</span><div class="tp" data-target="evEndTime"></div><input type="hidden" id="evEndTime"></div>
+      </div>
+      <div class="form-row" id="repeatRow">
+        <label><span class="field-label">Upprepa</span>
+          <select id="evRepeat">
+            <option value="">Upprepas inte</option>
+            <option value="day">Varje dag</option>
+            <option value="week">Varje vecka</option>
+            <option value="month">Varje månad</option>
+          </select></label>
+        <label id="evRepeatUntilWrap" hidden><span class="field-label">Till och med</span>
+          <input type="date" id="evRepeatUntil"></label>
+      </div>
+      <input type="text" id="evLocation" placeholder="Plats">
+      <textarea id="evNotes" placeholder="Anteckningar / info till medlemmarna (t.ex. klädsel, insjungning, samlingstid)" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.6rem 0.9rem; font-family:inherit; min-height:90px; margin-bottom:0.75rem;"></textarea>
+      <div class="form-actions">
+        <button type="submit" id="submitBtn">Lägg till</button>
+        <button type="button" class="btn-outline" id="cancelEditBtn" hidden>Avbryt</button>
+      </div>
+      <p class="error" id="addEventError"></p>
+    </form>
+  </div>
+
+  <style>
+    .month-view { margin-bottom: 1.2rem; }
+    .month-view > summary { cursor: pointer; font-weight: 700; }
+    .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.9rem 0 0.6rem; }
+    .month-nav strong { text-transform: capitalize; }
+    .month-nav button { padding: 0.35rem 0.8rem; }
+    .m-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; }
+    .m-dow { font-size: 0.72rem; color: var(--text-muted); text-align: center; padding: 0.2rem 0; }
+    .m-cell { min-width: 0; min-height: 2.8rem; padding: 0.25rem 0.1rem; border-radius: 0.5rem; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.15rem; font: inherit; cursor: pointer; }
+    .m-cell.empty { border: none; background: none; cursor: default; }
+    .m-cell.today { border-color: var(--accent); }
+    .m-cell.sel { background: rgba(229,169,104,0.22); border-color: var(--accent); }
+    .m-num { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+    .m-dots { display: flex; gap: 0.2rem; min-height: 0.45rem; }
+    .m-dot { display: inline-block; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: #9ca3af; flex-shrink: 0; }
+    .m-dot.rep { background: var(--accent); }
+    .m-dot.konsert { background: #a78bfa; }
+    .m-dot.ovrigt { background: #60a5fa; }
+    .m-dot.mote { background: #34d399; }
+    .m-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 0.6rem; font-size: 0.8rem; color: var(--text-muted); }
+    .m-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .m-day { margin-top: 0.8rem; }
+    .m-ev { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-top: 1px solid var(--border); font-size: 0.92rem; }
+  </style>
+  <details class="card month-view" id="monthView">
+    <summary>📅 Månadsvy</summary>
+    <div class="month-nav">
+      <button type="button" class="btn-outline" id="mPrev" aria-label="Föregående månad">‹</button>
+      <strong id="mTitle"></strong>
+      <button type="button" class="btn-outline" id="mNext" aria-label="Nästa månad">›</button>
+    </div>
+    <div class="m-grid" id="mGrid"></div>
+    <div class="m-legend"><span><i class="m-dot rep"></i>Repetition</span><span><i class="m-dot konsert"></i>Konsert</span><span><i class="m-dot mote"></i>Möte</span><span><i class="m-dot ovrigt"></i>Övrigt</span></div>
+    <div class="m-day" id="mDay"></div>
+  </details>
+
+  <details class="card ax-card" id="attExportCard" hidden>
+    <summary>📊 Exportera närvaro</summary>
+    <p class="ax-info" style="margin-top:0.8rem;">Alla datum i perioden samlade i en fil som öppnas i Excel. En rad per medlem och en kolumn per datum, med summa och procent. Närvaro för ett enskilt datum exporterar du under <em>Närvaro</em> på händelsen.</p>
+    <div class="ax-presets">
+      <button type="button" class="btn-outline" data-ax-preset="term">Denna termin</button>
+      <button type="button" class="btn-outline" data-ax-preset="prevterm">Förra terminen</button>
+      <button type="button" class="btn-outline" data-ax-preset="year">I år</button>
+      <button type="button" class="btn-outline" data-ax-preset="all">Alla datum</button>
+    </div>
+    <div class="form-row">
+      <label><span class="field-label">Från</span><input type="date" id="axFrom"></label>
+      <label><span class="field-label">Till</span><input type="date" id="axTo"></label>
+    </div>
+    <p class="field-label" style="margin:0 0 0.2rem;">Ta med</p>
+    <div class="ax-types">
+      <label><input type="checkbox" data-ax-type="rep" checked> Repetitioner</label>
+      <label><input type="checkbox" data-ax-type="konsert" checked> Konserter</label>
+      <label><input type="checkbox" data-ax-type="ovrigt" checked> Övrigt</label>
+      <label><input type="checkbox" data-ax-type="mote"> Möten</label>
+    </div>
+    <label><span class="field-label">Format</span>
+      <select id="axLayout">
+        <option value="matrix">Tabell: en kolumn per datum</option>
+        <option value="list">Lista: en rad per medlem och datum (för filter ochel { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
   .ax-types input { width: auto; margin: 0; accent-color: var(--accent); }
   .ax-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
   .ax-presets button { padding: 0.3rem 0.7rem; font-size: 0.85rem; }

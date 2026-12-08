@@ -255,133 +255,6 @@
     <label><span class="field-label">Format</span>
       <select id="axLayout">
         <option value="matrix">Tabell: en kolumn per datum</option>
-        <option value="list">Lista: en rad per medlem och datum (för filter ochel { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
-  .ax-types input { width: auto; margin: 0; accent-color: var(--accent); }
-  .ax-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
-  .ax-presets button { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
-  .ax-info { font-size: 0.85rem; color: var(--text-muted); margin: 0 0 0.8rem; }
-  .edit-btn { padding: 0.3rem 0.7rem; font-size: 0.85rem; background: transparent; border: 1px solid var(--accent); color: var(--accent); }
-  .event-item.editing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  #eventFormCard.editing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .scope-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; font-size: 0.9rem; }
-  .scope-row label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
-  .scope-row input { width: auto; margin: 0; accent-color: var(--accent); }
-  .form-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-  .series-badge { font-size: 0.75rem; color: var(--text-muted); margin-left: 0.4rem; }
-  select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem 0.9rem; width: 100%; margin-bottom: 0.75rem; }
-</style>
-</head>
-<body>
-
-<header class="site-header site-header--small"><a href="/admin/" class="site-logo-link" aria-label="Heavy Voices – till startsidan"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
-<div class="container">
-
-  <a href="/admin/" class="back-btn">&larr; Tillbaka</a>
-  <h1>Kalender</h1>
-  <p style="margin:0 0 1rem;"><a href="https://meet.jit.si/HeavyVoices-Mote-k7r2q9" target="_blank" rel="noopener" class="btn btn-outline" title="Öppnar körens videomöte i Jitsi Meet (gratis, inget konto behövs för att delta)">📹 Videomöte</a> <a href="/medlem/kalender.html#boka" class="btn btn-outline" title="Boka ett möte, välj vilka medlemmar som ska vara med och redigera dina egna möten">📅 Boka möte</a></p>
-
-  <div class="card" id="eventFormCard">
-    <h3 id="formHeading">Lägg till händelse</h3>
-    <form id="addEventForm">
-      <div id="scopeWrap" hidden>
-        <p class="field-label" style="margin:0 0 0.35rem;">Händelsen ingår i en serie. Ändra:</p>
-        <div class="scope-row">
-          <label><input type="radio" name="evScope" value="one" checked> Bara detta tillfälle</label>
-          <label><input type="radio" name="evScope" value="all"> Alla tillfällen i serien</label>
-        </div>
-      </div>
-      <input type="text" id="evTitle" placeholder="Titel" required>
-      <select id="evType">
-        <option value="rep">Repetition</option>
-        <option value="konsert">Konsert</option>
-        <option value="ovrigt">Övrigt</option>
-      </select>
-      <label><span class="field-label">Datum</span>
-        <input type="date" id="evDate" required></label>
-      <div class="form-row time-row">
-        <div><span class="field-label">Från</span><div class="tp" data-target="evTime"></div><input type="hidden" id="evTime"></div>
-        <div><span class="field-label">Till</span><div class="tp" data-target="evEndTime"></div><input type="hidden" id="evEndTime"></div>
-      </div>
-      <div class="form-row" id="repeatRow">
-        <label><span class="field-label">Upprepa</span>
-          <select id="evRepeat">
-            <option value="">Upprepas inte</option>
-            <option value="day">Varje dag</option>
-            <option value="week">Varje vecka</option>
-            <option value="month">Varje månad</option>
-          </select></label>
-        <label id="evRepeatUntilWrap" hidden><span class="field-label">Till och med</span>
-          <input type="date" id="evRepeatUntil"></label>
-      </div>
-      <input type="text" id="evLocation" placeholder="Plats">
-      <textarea id="evNotes" placeholder="Anteckningar / info till medlemmarna (t.ex. klädsel, insjungning, samlingstid)" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.6rem 0.9rem; font-family:inherit; min-height:90px; margin-bottom:0.75rem;"></textarea>
-      <div class="form-actions">
-        <button type="submit" id="submitBtn">Lägg till</button>
-        <button type="button" class="btn-outline" id="cancelEditBtn" hidden>Avbryt</button>
-      </div>
-      <p class="error" id="addEventError"></p>
-    </form>
-  </div>
-
-  <style>
-    .month-view { margin-bottom: 1.2rem; }
-    .month-view > summary { cursor: pointer; font-weight: 700; }
-    .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.9rem 0 0.6rem; }
-    .month-nav strong { text-transform: capitalize; }
-    .month-nav button { padding: 0.35rem 0.8rem; }
-    .m-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; }
-    .m-dow { font-size: 0.72rem; color: var(--text-muted); text-align: center; padding: 0.2rem 0; }
-    .m-cell { min-width: 0; min-height: 2.8rem; padding: 0.25rem 0.1rem; border-radius: 0.5rem; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.15rem; font: inherit; cursor: pointer; }
-    .m-cell.empty { border: none; background: none; cursor: default; }
-    .m-cell.today { border-color: var(--accent); }
-    .m-cell.sel { background: rgba(229,169,104,0.22); border-color: var(--accent); }
-    .m-num { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-    .m-dots { display: flex; gap: 0.2rem; min-height: 0.45rem; }
-    .m-dot { display: inline-block; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: #9ca3af; flex-shrink: 0; }
-    .m-dot.rep { background: var(--accent); }
-    .m-dot.konsert { background: #a78bfa; }
-    .m-dot.ovrigt { background: #60a5fa; }
-    .m-dot.mote { background: #34d399; }
-    .m-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 0.6rem; font-size: 0.8rem; color: var(--text-muted); }
-    .m-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
-    .m-day { margin-top: 0.8rem; }
-    .m-ev { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-top: 1px solid var(--border); font-size: 0.92rem; }
-  </style>
-  <details class="card month-view" id="monthView">
-    <summary>📅 Månadsvy</summary>
-    <div class="month-nav">
-      <button type="button" class="btn-outline" id="mPrev" aria-label="Föregående månad">‹</button>
-      <strong id="mTitle"></strong>
-      <button type="button" class="btn-outline" id="mNext" aria-label="Nästa månad">›</button>
-    </div>
-    <div class="m-grid" id="mGrid"></div>
-    <div class="m-legend"><span><i class="m-dot rep"></i>Repetition</span><span><i class="m-dot konsert"></i>Konsert</span><span><i class="m-dot mote"></i>Möte</span><span><i class="m-dot ovrigt"></i>Övrigt</span></div>
-    <div class="m-day" id="mDay"></div>
-  </details>
-
-  <details class="card ax-card" id="attExportCard" hidden>
-    <summary>📊 Exportera närvaro</summary>
-    <p class="ax-info" style="margin-top:0.8rem;">Alla datum i perioden samlade i en fil som öppnas i Excel. En rad per medlem och en kolumn per datum, med summa och procent. Närvaro för ett enskilt datum exporterar du under <em>Närvaro</em> på händelsen.</p>
-    <div class="ax-presets">
-      <button type="button" class="btn-outline" data-ax-preset="term">Denna termin</button>
-      <button type="button" class="btn-outline" data-ax-preset="prevterm">Förra terminen</button>
-      <button type="button" class="btn-outline" data-ax-preset="year">I år</button>
-      <button type="button" class="btn-outline" data-ax-preset="all">Alla datum</button>
-    </div>
-    <div class="form-row">
-      <label><span class="field-label">Från</span><input type="date" id="axFrom"></label>
-      <label><span class="field-label">Till</span><input type="date" id="axTo"></label>
-    </div>
-    <p class="field-label" style="margin:0 0 0.2rem;">Ta med</p>
-    <div class="ax-types">
-      <label><input type="checkbox" data-ax-type="rep" checked> Repetitioner</label>
-      <label><input type="checkbox" data-ax-type="konsert" checked> Konserter</label>
-      <label><input type="checkbox" data-ax-type="ovrigt" checked> Övrigt</label>
-      <label><input type="checkbox" data-ax-type="mote"> Möten</label>
-    </div>
-    <label><span class="field-label">Format</span>
-      <select id="axLayout">
-        <option value="matrix">Tabell: en kolumn per datum</option>
         <option value="list">Lista: en rad per medlem och datum (för filter och pivottabell)</option>
       </select>
     </label>
@@ -402,14 +275,34 @@
 </div>
 
 <div class="mn-section" id="mnSection" hidden>
-  <h2>Mötesanteckningar</h2>
-  <p class="text-muted" style="font-size:0.85rem;">Alla sparade anteckningar, nyast först. Klicka på en händelse ovan för att spela in nya.</p>
-  <input type="search" id="mnSearch" placeholder="Sök i anteckningarna...">
+  <h2>Mötesanteckningar och dokument</h2>
+  <div class="mn-types" id="mnTypes" role="group" aria-label="Typ av händelse">
+    <button type="button" class="btn-outline on" data-type="">Alla</button>
+    <button type="button" class="btn-outline" data-type="rep">Repetitioner</button>
+    <button type="button" class="btn-outline" data-type="konsert">Konserter</button>
+    <button type="button" class="btn-outline" data-type="mote">Möten</button>
+  </div>
+  <p class="text-muted" style="font-size:0.85rem;">Typen styr både anteckningar och dokument nedan.</p>
+  <input type="search" id="mnSearch" placeholder="Sök i anteckningar och dokument...">
+
+  <h3>Anteckningar</h3>
+  <p class="text-muted" style="font-size:0.85rem;margin-top:0;">Alla sparade anteckningar, nyast först. Klicka på en händelse ovan för att spela in nya.</p>
   <div class="mn-note-actions" style="margin-bottom:0.8rem;">
     <button type="button" class="btn-outline" id="mnExportTxt">Exportera listan till .txt</button>
     <button type="button" class="btn-outline" id="mnExportDoc">Exportera listan till Word</button>
   </div>
   <div id="mnAll"><p class="text-muted">Laddar...</p></div>
+
+  <h3>Dokument och protokoll</h3>
+  <p class="text-muted" style="font-size:0.85rem;margin-top:0;">Ladda upp protokoll och andra filer (max 25 MB per fil). Knyt dem till en händelse så hör de ihop med rätt tillfälle. Inbjudna till ett möte kan alltid ladda ner dess filer, och du kan dessutom visa en fil för alla medlemmar.</p>
+  <form class="md-form" id="mdForm">
+    <select id="mdKind" aria-label="Typ av dokument"><option value="protokoll">Mötesprotokoll</option><option value="dokument">Dokument</option></select>
+    <select id="mdEvent" aria-label="Händelse"></select>
+    <input type="file" id="mdFiles" multiple>
+    <label><input type="checkbox" id="mdVis"> Synlig för alla medlemmar</label>
+    <div class="mn-note-actions" style="margin-top:0;"><button type="submit" class="btn-gold" id="mdUpload">Ladda upp</button><span class="text-muted" id="mdStatus" role="status"></span></div>
+  </form>
+  <div id="mdAll"><p class="text-muted">Laddar...</p></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1243,6 +1136,8 @@ const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 let notesByEvent = new Map();   // eventId -> [{id, body, created_at}]
 let allEvents = new Map();      // eventId -> event
 let mnRecognizer = null, mnRecording = false, mnBaseText = '';
+let mnType = '';               // '', rep, konsert, mote: filtrerar anteckningar och dokument
+let mdDocs = [];               // rader ur meeting_docs
 
 function fmtNoteTime(iso) {
   return new Date(iso).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -1291,6 +1186,122 @@ document.addEventListener('click', async (e) => {
   updateNoteCounts();
 });
 
+
+// ---------- Dokument och protokoll (uppladdning/nedladdning) ----------
+const MD_BUCKET = 'heavy-voices-moten';
+const MD_MAX = 25 * 1024 * 1024;
+
+async function loadDocs() {
+  const { data, error } = await supabaseClient.from('meeting_docs').select('*').order('created_at', { ascending: false });
+  if (error) { console.warn('meeting_docs:', error.message); mdDocs = []; return false; }
+  mdDocs = data || [];
+  return true;
+}
+
+function fmtSize(n) {
+  if (!n && n !== 0) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return Math.round(n / 1024) + ' kB';
+  return (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+}
+
+function fillDocEvents() {
+  const sel = document.getElementById('mdEvent');
+  if (!sel) return;
+  const keep = sel.value;
+  const evs = [...allEvents.values()]
+    .filter(e => !mnType || e.event_type === mnType)
+    .sort((a, b) => (b.event_date + (b.event_time || '')).localeCompare(a.event_date + (a.event_time || '')));
+  sel.innerHTML = '<option value="">Ingen särskild händelse</option>' + evs.map(e =>
+    `<option value="${escapeAtt(e.id)}">${escapeAtt(formatDate(e.event_date))} — ${escapeAtt(e.title)} (${escapeAtt(typeLabels[e.event_type] || '')})</option>`).join('');
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+
+function renderDocs() {
+  const el = document.getElementById('mdAll');
+  if (!el) return;
+  const q = (document.getElementById('mnSearch').value || '').trim().toLowerCase();
+  const list = mdDocs.filter(d => {
+    const ev = allEvents.get(String(d.event_id));
+    if (mnType && !(ev && ev.event_type === mnType)) return false;
+    return !q || d.name.toLowerCase().includes(q) || ((ev || {}).title || '').toLowerCase().includes(q);
+  });
+  if (!list.length) { el.innerHTML = `<p class="text-muted">${q ? 'Inga träffar.' : 'Inga dokument uppladdade än.'}</p>`; return; }
+  el.innerHTML = list.map(d => {
+    const ev = allEvents.get(String(d.event_id));
+    return `<div class="md-item" data-doc="${escapeAtt(d.id)}">
+      <div class="md-name"><span class="md-badge">${d.kind === 'protokoll' ? 'Protokoll' : 'Dokument'}</span>${d.visible_to_members ? '👥 ' : ''}${escapeAtt(d.name)}</div>
+      <div class="md-meta">${ev ? escapeAtt(formatDate(ev.event_date) + ' — ' + ev.title) + ' · ' : ''}${escapeAtt(fmtNoteTime(d.created_at))}${d.size ? ' · ' + fmtSize(d.size) : ''}</div>
+      <div class="mn-note-actions">
+        <button type="button" class="btn-outline md-dl">Ladda ner</button>
+        <button type="button" class="btn-outline md-vis" data-vis="${d.visible_to_members ? '1' : '0'}">${d.visible_to_members ? 'Dölj för medlemmar' : 'Visa för medlemmar'}</button>
+        <button type="button" class="btn-danger md-del">Ta bort</button>
+      </div></div>`;
+  }).join('');
+}
+
+function safeFileName(n) {
+  const base = String(n).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+  return (base || 'fil').slice(-120);
+}
+
+document.getElementById('mdForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const st = document.getElementById('mdStatus'), btn = document.getElementById('mdUpload');
+  const files = [...document.getElementById('mdFiles').files];
+  if (!files.length) { st.textContent = 'Välj minst en fil.'; return; }
+  const big = files.find(f => f.size > MD_MAX);
+  if (big) { st.textContent = `${big.name} är större än 25 MB.`; return; }
+  const kind = document.getElementById('mdKind').value;
+  const evId = document.getElementById('mdEvent').value || null;
+  const vis = document.getElementById('mdVis').checked;
+  btn.disabled = true;
+  let ok = 0, fail = [];
+  for (const f of files) {
+    st.textContent = `Laddar upp ${ok + fail.length + 1} av ${files.length}...`;
+    const path = `${crypto.randomUUID()}/${safeFileName(f.name)}`;
+    const up = await supabaseClient.storage.from(MD_BUCKET).upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false });
+    if (up.error) { fail.push(f.name + ' (' + up.error.message + ')'); continue; }
+    const ins = await supabaseClient.from('meeting_docs').insert({ event_id: evId, kind, name: f.name.slice(0, 200), path, size: f.size, mime: f.type || null, visible_to_members: vis, uploaded_by: adminId });
+    if (ins.error) { await supabaseClient.storage.from(MD_BUCKET).remove([path]); fail.push(f.name + ' (' + ins.error.message + ')'); continue; }
+    ok++;
+  }
+  btn.disabled = false;
+  st.textContent = (ok ? `${ok} fil${ok === 1 ? '' : 'er'} uppladdad${ok === 1 ? '' : 'e'}. ` : '') + (fail.length ? 'Misslyckades: ' + fail.join(', ') : '');
+  if (ok) { document.getElementById('mdFiles').value = ''; await loadDocs(); renderDocs(); }
+});
+
+document.getElementById('mdAll').addEventListener('click', async (e) => {
+  const item = e.target.closest('.md-item');
+  if (!item) return;
+  const d = mdDocs.find(x => String(x.id) === item.dataset.doc);
+  if (!d) return;
+  if (e.target.closest('.md-dl')) {
+    const { data, error } = await supabaseClient.storage.from(MD_BUCKET).createSignedUrl(d.path, 60, { download: d.name });
+    if (error || !data) { alert('Kunde inte ladda ner: ' + (error ? error.message : 'okänt fel')); return; }
+    const a = document.createElement('a'); a.href = data.signedUrl; a.download = d.name; document.body.appendChild(a); a.click(); a.remove();
+  } else if (e.target.closest('.md-vis')) {
+    const { error } = await supabaseClient.from('meeting_docs').update({ visible_to_members: !d.visible_to_members }).eq('id', d.id);
+    if (error) { alert('Kunde inte ändra synligheten: ' + error.message); return; }
+    await loadDocs(); renderDocs();
+  } else if (e.target.closest('.md-del')) {
+    if (!confirm(`Ta bort ${d.name}?`)) return;
+    const rm = await supabaseClient.storage.from(MD_BUCKET).remove([d.path]);
+    if (rm.error) { alert('Kunde inte ta bort filen: ' + rm.error.message); return; }
+    const { error } = await supabaseClient.from('meeting_docs').delete().eq('id', d.id);
+    if (error) { alert('Kunde inte ta bort: ' + error.message); return; }
+    await loadDocs(); renderDocs();
+  }
+});
+
+document.getElementById('mnTypes').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-type]');
+  if (!b) return;
+  mnType = b.dataset.type;
+  document.querySelectorAll('#mnTypes button').forEach(x => x.classList.toggle('on', x === b));
+  renderAllNotes();
+});
+
 // ---------- Export ----------
 let mnFiltered = [];
 
@@ -1331,6 +1342,7 @@ function updateNoteCounts() {
 function renderAllNotes() {
   const q = (document.getElementById('mnSearch').value || '').trim().toLowerCase();
   const list = [...notesByEvent.values()].flat()
+    .filter(n => !mnType || ((allEvents.get(String(n.event_id)) || {}).event_type) === mnType)
     .filter(n => !q || n.body.toLowerCase().includes(q) || ((allEvents.get(String(n.event_id)) || {}).title || '').toLowerCase().includes(q))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   mnFiltered = list;
@@ -1339,6 +1351,8 @@ function renderAllNotes() {
     : `<p class="text-muted">${q ? 'Inga träffar.' : 'Inga anteckningar sparade än.'}</p>`;
   document.getElementById('mnSection').hidden = false;
   bindNoteDeletes(document.getElementById('mnAll'));
+  fillDocEvents();
+  renderDocs();
 }
 
 // ---------- Skicka anteckning som mejl till valda medlemmar ----------
@@ -1645,7 +1659,7 @@ document.addEventListener('click', async (e) => {
 
 (async () => {
   const member = await requireAuth('stamledare');
-  if (member) { adminId = member.id; isFullAdmin = member.role === 'admin'; await loadEvents(); if (await loadNotes()) { renderAllNotes(); updateNoteCounts(); } }
+  if (member) { adminId = member.id; isFullAdmin = member.role === 'admin'; await loadEvents(); await loadDocs(); if (await loadNotes()) { renderAllNotes(); updateNoteCounts(); } }
 })();
 </script>
 

@@ -21,10 +21,6 @@
   .event-item.past { opacity: 0.55; }
   .mn-btn { background: transparent; border: 1px solid var(--border); color: var(--text); }
   .mn-panel { border-top: 1px solid var(--border); margin-top: 0.8rem; padding-top: 0.8rem; }
-  .mn-rec { display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin-bottom:0.6rem; }
-  .mn-dot { width:0.7rem; height:0.7rem; border-radius:50%; background:#ef4444; display:none; }
-  .mn-rec.live .mn-dot { display:inline-block; animation: mnPulse 1s infinite; }
-  @keyframes mnPulse { 50% { opacity: 0.3; } }
   .mn-area { width:100%; min-height:120px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.6rem 0.9rem; font-family:inherit; line-height:1.5; }
   .mn-saved { margin-top:0.8rem; }
   .mn-note { border:1px solid var(--border); border-radius:8px; padding:0.6rem 0.9rem; margin-bottom:0.6rem; min-width:0; max-width:100%; box-sizing:border-box; overflow:hidden; }
@@ -286,7 +282,7 @@
   <input type="search" id="mnSearch" placeholder="Sök i anteckningar och dokument...">
 
   <h3>Anteckningar</h3>
-  <p class="text-muted" style="font-size:0.85rem;margin-top:0;">Alla sparade anteckningar, nyast först. Klicka på en händelse ovan för att spela in nya.</p>
+  <p class="text-muted" style="font-size:0.85rem;margin-top:0;">Alla sparade anteckningar, nyast först. Klicka på 📝 Anteckningar på en händelse ovan för att skriva nya.</p>
   <div class="mn-note-actions" style="margin-bottom:0.8rem;">
     <button type="button" class="btn-outline" id="mnExportTxt">Exportera listan till .txt</button>
     <button type="button" class="btn-outline" id="mnExportDoc">Exportera listan till Word</button>
@@ -730,7 +726,7 @@ function eventHtml(ev) {
       <div class="event-actions">
         ${ev.event_date <= todayStr ? `<button type="button" class="att-btn" data-id="${ev.id}" aria-expanded="false">Närvaro (${attCount(ev.id)}) ▾</button>` : ''}
         ${ev.event_type === 'mote' ? '' : `<button type="button" class="frm-btn ${formByEvent.has(String(ev.id)) ? 'has' : ''}" data-id="${ev.id}" aria-expanded="false">📝 Anmälan${formByEvent.has(String(ev.id)) ? ' (' + (formCounts.get(String(ev.id)) || 0) + ')' : ''} ▾</button>`}
-        <button type="button" class="mn-btn mn-open" data-id="${ev.id}" aria-expanded="false">🎙 Anteckningar</button>
+        <button type="button" class="mn-btn mn-open" data-id="${ev.id}" aria-expanded="false">📝 Anteckningar</button>
         ${ev.event_type === 'mote'
           ? (isFullAdmin ? `<button type="button" class="btn-danger mote-cancel" data-id="${ev.id}" style="padding: 0.3rem 0.7rem; font-size: 0.85rem;">Avboka</button>` : '')
           : `<button type="button" class="edit-btn" data-id="${ev.id}">Redigera</button>
@@ -1131,11 +1127,9 @@ $f('addEventForm').addEventListener('submit', () => {
 }, true);
 
 
-// ---------- Mötesanteckningar (taligenkänning i webbläsaren, Web Speech API) ----------
-const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+// ---------- Mötesanteckningar (skrivna anteckningar) ----------
 let notesByEvent = new Map();   // eventId -> [{id, body, created_at}]
 let allEvents = new Map();      // eventId -> event
-let mnRecognizer = null, mnRecording = false, mnBaseText = '';
 let mnType = '';               // '', rep, konsert, mote: filtrerar anteckningar och dokument
 let mdDocs = [];               // rader ur meeting_docs
 
@@ -1335,7 +1329,7 @@ function todayFileStamp() { return new Date().toISOString().slice(0, 10); }
 function updateNoteCounts() {
   document.querySelectorAll('.mn-open').forEach(b => {
     const n = (notesByEvent.get(String(b.dataset.id)) || []).length;
-    b.textContent = n ? `🎙 Anteckningar (${n})` : '🎙 Anteckningar';
+    b.textContent = n ? `📝 Anteckningar (${n})` : '📝 Anteckningar';
   });
 }
 
@@ -1435,19 +1429,13 @@ function bindNoteDeletes(root) {
     if (error) { alert('Kunde inte ta bort: ' + error.message); return; }
     await loadNotes(); renderAllNotes(); updateNoteCounts();
     const evPanel = btn.closest('.mn-panel');
-    if (evPanel && !mnRecording) renderEventNotes(evPanel.dataset.panelMn, evPanel);
+    if (evPanel) renderEventNotes(evPanel.dataset.panelMn, evPanel);
   });
 }
 
 function renderEventNotes(evId, panel) {
   const saved = notesByEvent.get(String(evId)) || [];
   panel.innerHTML = `
-    <div class="mn-rec">
-      <span class="mn-dot"></span>
-      <button type="button" class="mn-rec-btn btn-gold">${mnRecording && mnRecording === String(evId) ? 'Stoppa' : 'Spela in'}</button>
-      <span class="text-muted" style="font-size:0.85rem;">${SpeechRec ? 'Talet skrivs ut medan du pratar. Redigera gärna efteråt.' : 'Din webbläsare saknar taligenkänning – använd Chrome eller Edge. Du kan skriva direkt i rutan.'}</span>
-    </div>
-    <div class="mn-interim text-muted" style="font-style:italic; min-height:1.2em; font-size:0.9rem; margin-bottom:0.3rem;"></div>
     <textarea class="mn-area" placeholder="Anteckningar från mötet..."></textarea>
     <div class="actions" style="margin-top:0.6rem; display:flex; gap:0.6rem;">
       <label style="display:flex; align-items:center; gap:0.4rem;"><input type="checkbox" class="mn-vis"> Synlig för alla medlemmar</label>
@@ -1459,18 +1447,6 @@ function renderEventNotes(evId, panel) {
     <div class="mn-saved">${saved.length ? `<h4 style="margin:0.6rem 0;">Sparade (${saved.length})</h4>` + saved.map(n => noteItemHtml(n, false)).join('') : '<p class="text-muted">Inga sparade anteckningar för den här händelsen.</p>'}</div>`;
 
   const area = panel.querySelector('.mn-area');
-  const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  if (SpeechRec && IS_IOS) panel.querySelector('.mn-rec span.text-muted').textContent = 'På iPhone/iPad är taligenkänningen opålitlig (upprepningar, avbrott). Använd dator med Chrome eller Edge för inspelning, eller skriv direkt i rutan.';
-  const recBtn = panel.querySelector('.mn-rec-btn');
-  const recWrap = panel.querySelector('.mn-rec');
-  if (mnRecording === String(evId)) recWrap.classList.add('live');
-
-  recBtn.onclick = () => {
-    if (!SpeechRec) return;
-    if (mnRecording === String(evId)) { stopRecording(); return; }
-    if (mnRecording) stopRecording();
-    startRecording(evId, area, recBtn, recWrap);
-  };
   panel.querySelector('.mn-clear').onclick = () => { area.value = ''; };
   panel.querySelector('.mn-close').onclick = () => {
     if (area.value.trim() && !confirm('Stäng utan att spara? Texten i rutan försvinner.')) return;
@@ -1491,126 +1467,11 @@ function renderEventNotes(evId, panel) {
   bindNoteDeletes(panel);
 }
 
-// Stänger anteckningspanelen för en händelse (avbryter ev. inspelning)
+// Stänger anteckningspanelen för en händelse
 function closeNotePanel(evId, panel) {
-  if (mnRecording === String(evId)) stopRecording();
   panel.hidden = true;
   const btn = document.querySelector(`.mn-open[data-id="${CSS.escape(String(evId))}"]`);
   if (btn) btn.setAttribute('aria-expanded', 'false');
-}
-
-// Gör en slutgiltig fras läsbar: stor bokstav i början och punkt i slutet.
-// Taligenkänningen ger ingen interpunktion, så det här är en grov gissning vid pauser.
-// iPhone/iPad (Safari) ger ofta upprepade ord ("Malla Malla Malla"). Slå ihop direkt intill varandra.
-function dedupeWords(t) {
-  const out = [];
-  t.trim().split(/\s+/).forEach(w => {
-    if (!w) return;
-    const prev = out[out.length - 1];
-    if (!prev || prev.toLowerCase() !== w.toLowerCase()) out.push(w);
-  });
-  return out.join(' ');
-}
-
-// Slår ihop fraser som upprepas: samma fras två gånger, eller en fras som bara växer från föregående.
-function mergeItems(items) {
-  const norm = x => x.toLowerCase().replace(/[.,!?;:]/g, '').replace(/\s+/g, ' ').trim();
-  const out = [];
-  items.forEach(it => {
-    const n = norm(it.t);
-    if (!n) return;
-    const last = out[out.length - 1];
-    if (last) {
-      const ln = norm(last.t);
-      if (ln === n || ln.includes(n)) return;                  // dubblett eller kortare del av föregående
-      if (n.startsWith(ln)) { out[out.length - 1] = { t: it.t, gap: last.gap }; return; } // förlängning
-    }
-    out.push({ t: it.t, gap: it.gap });
-  });
-  return out;
-}
-
-// Bygger texten utifrån pauserna före varje fras:
-//  ≥ 5 s tyst → punkt + ny rad (stor bokstav)
-//  ≥ 3 s tyst → punkt + stor bokstav
-//  annars     → samma mening
-function buildText(items, startsFresh) {
-  let out = '';
-  items.forEach((it, i) => {
-    const t = dedupeWords(it.t);
-    if (!t) return;
-    const endPunct = out && !/[.!?]\s*$/.test(out) ? '.' : '';
-    if (!out) { out = startsFresh ? cap(t) : t; return; }
-    if (it.gap >= 5000) out = out.replace(/\s*$/, '') + endPunct + '\n' + cap(t);
-    else if (it.gap >= 3000) out = out.replace(/\s*$/, '') + endPunct + ' ' + cap(t);
-    else out = out + ' ' + t;
-  });
-  return out;
-}
-
-function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
-
-function startRecording(evId, area, recBtn, recWrap) {
-  const interimEl = recWrap.parentElement.querySelector('.mn-interim');
-  mnRecognizer = new SpeechRec();
-  mnRecognizer.lang = 'sv-SE';
-  mnRecognizer.continuous = true;
-  mnRecognizer.interimResults = true;
-  mnRecording = String(evId);
-  // Text från tidigare sessioner (efter omstart)
-  const hasBase = !!area.value.trim();
-  let sessionBase = hasBase ? area.value.trimEnd() + ' ' : '';
-  let committed = sessionBase;
-  // Pausmätning: tiden sedan webbläsaren senast skickade någon text.
-  // Under tal kommer nya händelser hela tiden, så en lång tystnad mellan två händelser = en paus.
-  // (Talhändelser som speechstart/speechend stöds inte av alla webbläsare, därför mäter vi så här.)
-  let lastEventAt = 0;
-  const gaps = [];   // gap per resultindex i aktuell session
-  mnRecognizer.onresult = (e) => {
-    const now = Date.now();
-    const silence = lastEventAt ? now - lastEventAt : 0;
-    lastEventAt = now;
-    // e.results innehåller HELA sessionen, så texten byggs om från början varje gång.
-    const finals = [];
-    let interim = '';
-    let pauseUsed = false;
-    for (let i = 0; i < e.results.length; i++) {
-      const r = e.results[i];
-      if (gaps[i] === undefined) { gaps[i] = pauseUsed ? 0 : silence; pauseUsed = true; }
-      if (r.isFinal) finals.push({ t: r[0].transcript.trim(), gap: gaps[i] });
-      else interim += r[0].transcript;
-    }
-    const merged = mergeItems(finals);
-    const body = buildText(merged, !hasBase && !sessionBase);
-    committed = sessionBase + body;
-    area.value = committed;
-    if (interimEl) interimEl.textContent = dedupeWords(interim);
-  };
-  mnRecognizer.onerror = (e) => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { mnRecording = false; alert('Mikrofonen är blockerad. Tillåt mikrofon i webbläsaren och försök igen.'); }
-  };
-  mnRecognizer.onend = () => {
-    // Webbläsaren stoppar ofta efter tystnad – starta om, med det hittills sagda som ny start
-    if (mnRecording === String(evId)) {
-      sessionBase = committed ? committed.trimEnd() + ' ' : '';
-      gaps.length = 0;
-      try { mnRecognizer.start(); } catch (e) { stopRecording(); }
-    } else {
-      recWrap.classList.remove('live'); recBtn.textContent = 'Spela in';
-      if (interimEl) interimEl.textContent = '';
-    }
-  };
-  try { mnRecognizer.start(); } catch (e) { mnRecording = false; return; }
-  recWrap.classList.add('live');
-  recBtn.textContent = 'Stoppa';
-}
-
-function stopRecording() {
-  const id = mnRecording;
-  mnRecording = false;
-  if (mnRecognizer) { try { mnRecognizer.stop(); } catch (e) {} }
-  const panel = id && document.querySelector(`.mn-panel[data-panel-mn="${CSS.escape(id)}"]`);
-  if (panel) { panel.querySelector('.mn-rec').classList.remove('live'); panel.querySelector('.mn-rec-btn').textContent = 'Spela in'; }
 }
 
 document.addEventListener('click', (e) => {

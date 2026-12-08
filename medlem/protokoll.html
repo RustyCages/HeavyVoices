@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Protokoll — Heavy Voices</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed&family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/ui-mode.js"></script>
+<style>
+  h2.sec { margin:1.8rem 0 0.4rem; font-size:1.1rem; }
+  .types { display:flex; flex-wrap:wrap; gap:0.4rem; margin:0.6rem 0; }
+  .types button { padding:0.3rem 0.8rem; font-size:0.85rem; }
+  .types button.on { background:var(--accent, #E5A968); color:#111317; border-color:var(--accent, #E5A968); }
+  .box { border:1px solid var(--border); border-radius:8px; padding:0.8rem 0.9rem; margin-bottom:0.8rem; display:grid; gap:0.5rem; min-width:0; }
+  .box select, .box input[type=file], .box input[type=search], .box textarea, #q { width:100%; max-width:100%; box-sizing:border-box; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.5rem 0.7rem; font-family:inherit; }
+  .box textarea { min-height:9rem; resize:vertical; line-height:1.5; }
+  .box label { display:flex; align-items:center; gap:0.4rem; font-size:0.9rem; }
+  .box label input { width:auto; margin:0; }
+  .acts { display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center; }
+  .acts button { padding:0.3rem 0.7rem; font-size:0.85rem; }
+  .st { color:var(--text-muted); font-size:0.88rem; }
+  .st.err { color:#f87171; }
+  .item { border:1px solid var(--border); border-radius:8px; padding:0.6rem 0.9rem; margin-bottom:0.6rem; overflow:hidden; }
+  .item .nm { font-weight:600; overflow-wrap:anywhere; }
+  .item .mt { color:var(--text-muted); font-size:0.82rem; margin-top:0.15rem; }
+  .item details > summary { cursor:pointer; }
+  .item .body { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.5; margin-top:0.5rem; }
+  .badge { display:inline-block; font-size:0.72rem; padding:0.05rem 0.45rem; border:1px solid var(--accent, #E5A968); color:var(--accent, #E5A968); border-radius:999px; margin-right:0.35rem; }
+</style>
+</head>
+<body>
+<header class="site-header site-header--small"><a href="/medlem/" class="site-logo-link" aria-label="Heavy Voices – till startsidan"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
+<div class="container">
+  <a href="/medlem/" class="back-btn">&larr; Tillbaka</a>
+  <h1>Protokoll</h1>
+  <p class="text-muted">För Organisationsgruppen. Skriv mötesanteckningar och hantera protokoll och andra dokument. Knyt dem till en händelse i kalendern.</p>
+
+  <div id="denied" class="card static" hidden>Du har inte behörighet till den här sidan.</div>
+
+  <div id="main" hidden>
+    <div class="types" id="types" role="group" aria-label="Typ av händelse">
+      <button type="button" class="btn-outline on" data-type="">Alla</button>
+      <button type="button" class="btn-outline" data-type="rep">Repetitioner</button>
+      <button type="button" class="btn-outline" data-type="konsert">Konserter</button>
+      <button type="button" class="btn-outline" data-type="mote">Möten</button>
+    </div>
+    <input type="search" id="q" placeholder="Sök i anteckningar och dokument..." style="margin-bottom:0.4rem;">
+
+    <h2 class="sec">Anteckningar</h2>
+    <form class="box" id="noteForm">
+      <select id="nEvent" aria-label="Händelse"></select>
+      <textarea id="nBody" placeholder="Anteckningar från mötet..."></textarea>
+      <label><input type="checkbox" id="nVis"> Synlig för alla medlemmar</label>
+      <div class="acts"><button type="submit" class="btn-gold" id="nSave">Spara anteckning</button><span class="st" id="nStatus" role="status"></span></div>
+    </form>
+    <div id="noteList"><p class="text-muted">Laddar...</p></div>
+
+    <h2 class="sec">Dokument och protokoll</h2>
+    <p class="text-muted" style="font-size:0.85rem;margin:0 0 0.5rem;">Max 25 MB per fil. Inbjudna till ett möte kan alltid ladda ner dess filer. Du kan dessutom visa en fil för alla medlemmar.</p>
+    <form class="box" id="docForm">
+      <select id="dKind" aria-label="Typ av dokument"><option value="protokoll">Mötesprotokoll</option><option value="dokument">Dokument</option></select>
+      <select id="dEvent" aria-label="Händelse"></select>
+      <input type="file" id="dFiles" multiple>
+      <label><input type="checkbox" id="dVis"> Synlig för alla medlemmar</label>
+      <div class="acts"><button type="submit" class="btn-gold" id="dUpload">Ladda upp</button><span class="st" id="dStatus" role="status"></span></div>
+    </form>
+    <div id="docList"><p class="text-muted">Laddar...</p></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+const BUCKET = 'heavy-voices-moten', MAX = 25 * 1024 * 1024;
+const TYPE_LABEL = { rep: 'Repetition', konsert: 'Konsert', mote: 'Möte', ovrigt: 'Övrigt' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = d => new Date(d + 'T00:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtTime = iso => new Date(iso).toLocaleString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtSize = n => n == null ? '' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' kB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+
+let me = null, type = '', events = new Map(), notes = [], docs = [];
+
+function evLabel(id) { const e = events.get(String(id)); return e ? fmtDate(e.event_date) + ' — ' + e.title : ''; }
+
+function fillEvents() {
+  const evs = [...events.values()].filter(e => !type || e.event_type === type)
+    .sort((a, b) => (b.event_date + (b.event_time || '')).localeCompare(a.event_date + (a.event_time || '')));
+  const opts = evs.map(e => '<option value="' + esc(e.id) + '">' + esc(fmtDate(e.event_date) + ' — ' + e.title + ' (' + (TYPE_LABEL[e.event_type] || '') + ')') + '</option>').join('');
+  [['nEvent', 'Välj händelse...'], ['dEvent', 'Ingen särskild händelse']].forEach(([id, first]) => {
+    const sel = $(id), keep = sel.value;
+    sel.innerHTML = '<option value="">' + first + '</option>' + opts;
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+  });
+}
+
+function matchType(eventId) { return !type || ((events.get(String(eventId)) || {}).event_type === type); }
+
+function render() {
+  fillEvents();
+  const q = $('q').value.trim().toLowerCase();
+  const nl = notes.filter(n => matchType(n.event_id) && (!q || n.body.toLowerCase().includes(q) || evLabel(n.event_id).toLowerCase().includes(q)));
+  $('noteList').innerHTML = nl.length ? nl.map(n => '<div class="item" data-note="' + esc(n.id) + '"><details><summary><span class="nm">' + (n.visible_to_members ? '👥 ' : '') + esc(evLabel(n.event_id) || 'Ingen händelse') +
+    '</span> <span class="mt">· ' + esc(fmtTime(n.created_at)) + '</span></summary><div class="body">' + esc(n.body) + '</div>' +
+    '<div class="acts" style="margin-top:0.6rem;"><button type="button" class="btn-outline n-vis">' + (n.visible_to_members ? 'Dölj för medlemmar' : 'Visa för medlemmar') + '</button><button type="button" class="btn-danger n-del">Ta bort</button></div></details></div>').join('')
+    : '<p class="text-muted">' + (q ? 'Inga träffar.' : 'Inga anteckningar än.') + '</p>';
+  const dl = docs.filter(d => matchType(d.event_id) && (!q || d.name.toLowerCase().includes(q) || evLabel(d.event_id).toLowerCase().includes(q)));
+  $('docList').innerHTML = dl.length ? dl.map(d => '<div class="item" data-doc="' + esc(d.id) + '"><div class="nm"><span class="badge">' + (d.kind === 'protokoll' ? 'Protokoll' : 'Dokument') + '</span>' + (d.visible_to_members ? '👥 ' : '') + esc(d.name) + '</div>' +
+    '<div class="mt">' + (d.event_id ? esc(evLabel(d.event_id)) + ' · ' : '') + esc(fmtTime(d.created_at)) + (d.size ? ' · ' + fmtSize(d.size) : '') + '</div>' +
+    '<div class="acts" style="margin-top:0.5rem;"><button type="button" class="btn-outline d-dl">Ladda ner</button><button type="button" class="btn-outline d-vis">' + (d.visible_to_members ? 'Dölj för medlemmar' : 'Visa för medlemmar') + '</button><button type="button" class="btn-danger d-del">Ta bort</button></div></div>').join('')
+    : '<p class="text-muted">' + (q ? 'Inga träffar.' : 'Inga dokument än.') + '</p>';
+}
+
+async function loadAll() {
+  const [n, d] = await Promise.all([
+    supabaseClient.from('meeting_notes').select('*').order('created_at', { ascending: false }),
+    supabaseClient.from('meeting_docs').select('*').order('created_at', { ascending: false })
+  ]);
+  notes = n.data || []; docs = d.data || [];
+  render();
+}
+
+$('types').addEventListener('click', e => {
+  const b = e.target.closest('button[data-type]'); if (!b) return;
+  type = b.dataset.type;
+  document.querySelectorAll('#types button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+});
+$('q').addEventListener('input', render);
+
+$('noteForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const st = $('nStatus'); st.className = 'st';
+  const ev = $('nEvent').value, body = $('nBody').value.trim();
+  if (!ev) { st.textContent = 'Välj en händelse.'; st.className = 'st err'; return; }
+  if (!body) { st.textContent = 'Anteckningen är tom.'; st.className = 'st err'; return; }
+  $('nSave').disabled = true;
+  const { error } = await supabaseClient.from('meeting_notes').insert({ event_id: ev, body, created_by: me.id, visible_to_members: $('nVis').checked });
+  $('nSave').disabled = false;
+  if (error) { st.textContent = error.message; st.className = 'st err'; return; }
+  $('nBody').value = ''; st.textContent = 'Sparad ✓';
+  await loadAll();
+});
+
+$('noteList').addEventListener('click', async e => {
+  const it = e.target.closest('.item'); if (!it) return;
+  const n = notes.find(x => String(x.id) === it.dataset.note); if (!n) return;
+  if (e.target.closest('.n-vis')) {
+    const { error } = await supabaseClient.from('meeting_notes').update({ visible_to_members: !n.visible_to_members }).eq('id', n.id);
+    if (error) return alert('Kunde inte ändra synligheten: ' + error.message);
+    await loadAll();
+  } else if (e.target.closest('.n-del')) {
+    if (!confirm('Ta bort anteckningen?')) return;
+    const { error } = await supabaseClient.from('meeting_notes').delete().eq('id', n.id);
+    if (error) return alert('Kunde inte ta bort: ' + error.message);
+    await loadAll();
+  }
+});
+
+function safeName(n) {
+  const b = String(n).normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+  return (b || 'fil').slice(-120);
+}
+
+$('docForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const st = $('dStatus'); st.className = 'st';
+  const files = [...$('dFiles').files];
+  if (!files.length) { st.textContent = 'Välj minst en fil.'; st.className = 'st err'; return; }
+  const big = files.find(f => f.size > MAX);
+  if (big) { st.textContent = big.name + ' är större än 25 MB.'; st.className = 'st err'; return; }
+  const kind = $('dKind').value, ev = $('dEvent').value || null, vis = $('dVis').checked;
+  $('dUpload').disabled = true;
+  let ok = 0; const fail = [];
+  for (const f of files) {
+    st.textContent = 'Laddar upp ' + (ok + fail.length + 1) + ' av ' + files.length + '...';
+    const path = crypto.randomUUID() + '/' + safeName(f.name);
+    const up = await supabaseClient.storage.from(BUCKET).upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false });
+    if (up.error) { fail.push(f.name + ' (' + up.error.message + ')'); continue; }
+    const ins = await supabaseClient.from('meeting_docs').insert({ event_id: ev, kind, name: f.name.slice(0, 200), path, size: f.size, mime: f.type || null, visible_to_members: vis, uploaded_by: me.id });
+    if (ins.error) { await supabaseClient.storage.from(BUCKET).remove([path]); fail.push(f.name + ' (' + ins.error.message + ')'); continue; }
+    ok++;
+  }
+  $('dUpload').disabled = false;
+  st.textContent = (ok ? ok + (ok === 1 ? ' fil uppladdad. ' : ' filer uppladdade. ') : '') + (fail.length ? 'Misslyckades: ' + fail.join(', ') : '');
+  if (fail.length) st.className = 'st err';
+  if (ok) { $('dFiles').value = ''; await loadAll(); }
+});
+
+$('docList').addEventListener('click', async e => {
+  const it = e.target.closest('.item'); if (!it) return;
+  const d = docs.find(x => String(x.id) === it.dataset.doc); if (!d) return;
+  if (e.target.closest('.d-dl')) {
+    const { data, error } = await supabaseClient.storage.from(BUCKET).createSignedUrl(d.path, 60, { download: d.name });
+    if (error || !data) return alert('Kunde inte ladda ner: ' + (error ? error.message : 'okänt fel'));
+    const a = document.createElement('a'); a.href = data.signedUrl; a.download = d.name; document.body.appendChild(a); a.click(); a.remove();
+  } else if (e.target.closest('.d-vis')) {
+    const { error } = await supabaseClient.from('meeting_docs').update({ visible_to_members: !d.visible_to_members }).eq('id', d.id);
+    if (error) return alert('Kunde inte ändra synligheten: ' + error.message);
+    await loadAll();
+  } else if (e.target.closest('.d-del')) {
+    if (!confirm('Ta bort ' + d.name + '?')) return;
+    const rm = await supabaseClient.storage.from(BUCKET).remove([d.path]);
+    if (rm.error) return alert('Kunde inte ta bort filen: ' + rm.error.message);
+    const { error } = await supabaseClient.from('meeting_docs').delete().eq('id', d.id);
+    if (error) return alert('Kunde inte ta bort: ' + error.message);
+    await loadAll();
+  }
+});
+
+(async function init() {
+  me = await requireAuth();
+  if (!me) return;
+  const ok = await supabaseClient.rpc('is_mail_sender');
+  if (ok.data !== true) { $('denied').hidden = false; return; }
+  const { data } = await supabaseClient.from('events').select('id, title, event_date, event_time, event_type').order('event_date', { ascending: false }).limit(500);
+  events = new Map((data || []).map(e => [String(e.id), e]));
+  $('main').hidden = false;
+  await loadAll();
+})();
+</script>
+</body>
+</html>

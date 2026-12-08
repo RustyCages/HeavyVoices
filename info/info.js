@@ -54,11 +54,14 @@
   function fail(msg) { done('<div class="article"><h1>Hoppsan</h1><p>' + esc(msg) + '</p><a href="./">Till startsidan</a></div>'); }
 
   function postCard(p) {
-    var img = safeUrl(p.image_url);
-    return '<a class="post-card" href="?n=' + encodeURIComponent(p.slug) + '">' +
-      (img ? '<div class="img" style="background-image:url(\'' + esc(img).replace(/'/g, '%27') + '\')" role="img" aria-label=""></div>' : '') +
-      '<div class="body"><span class="date">' + esc(fmtDate(p.published_at)) + '</span><h3>' + esc(p.title) + '</h3>' +
-      (p.excerpt ? '<p>' + esc(p.excerpt) + '</p>' : '') + '</div></a>';
+    if (window.HVBlocks) return HVBlocks.postCard(p);
+    return '<a class="post-card" href="?n=' + encodeURIComponent(p.slug) + '"><div class="body"><h3>' + esc(p.title) + '</h3></div></a>';
+  }
+
+  // Visa sidans block (om sidan har sådana). Ger null om sidan använder gammal text.
+  function blocksHtml(page, posts) {
+    if (!window.HVBlocks || !Array.isArray(page.blocks) || !page.blocks.length) return null;
+    return HVBlocks.render(page.blocks, { clean: clean, posts: posts || [] });
   }
 
   async function loadMenu() {
@@ -72,10 +75,13 @@
   async function showStart() {
     setTitle(''); setCurrent('start');
     var res = await Promise.all([
-      sb.from('site_pages').select('title, body_html').eq('slug', 'start').eq('published', true).maybeSingle(),
-      sb.from('site_posts').select('slug, title, excerpt, image_url, published_at').eq('published', true).lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }).limit(6)
+      sb.from('site_pages').select('title, body_html, blocks').eq('slug', 'start').eq('published', true).maybeSingle(),
+      sb.from('site_posts').select('slug, title, excerpt, image_url, published_at').eq('published', true).lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }).limit(12)
     ]);
     var start = res[0].data, posts = res[1].data || [];
+    var bh = start ? blocksHtml(start, posts) : null;
+    if (bh !== null) { done('<div class="blocks">' + bh + '</div>'); return; }
+    posts = posts.slice(0, 6);
     var html = '<section class="hero"><picture><source srcset="img/logo.webp" type="image/webp"><img class="logo" src="img/logo.png" alt="Heavy Voices" width="640" height="493"></picture>' +
       (start ? '<div class="intro content">' + clean(start.body_html) + '</div>' : '') + '</section>';
     html += '<h2>Nyheter</h2>' + (posts.length ? '<div class="posts">' + posts.map(postCard).join('') + '</div>' + (posts.length >= 6 ? '<a class="more" href="?nyheter">Alla nyheter →</a>' : '') : '<p class="muted">Inga nyheter än.</p>');
@@ -103,9 +109,19 @@
 
   async function showPage(slug) {
     setCurrent('s:' + slug);
-    var r = await sb.from('site_pages').select('title, body_html').eq('slug', slug).eq('published', true).maybeSingle();
+    var r = await sb.from('site_pages').select('title, body_html, blocks').eq('slug', slug).eq('published', true).maybeSingle();
     if (r.error || !r.data) return fail('Sidan finns inte.');
     setTitle(r.data.title);
+    if (Array.isArray(r.data.blocks) && r.data.blocks.length && window.HVBlocks) {
+      var posts = [];
+      if (HVBlocks.hasNews(r.data.blocks)) {
+        var pr = await sb.from('site_posts').select('slug, title, excerpt, image_url, published_at').eq('published', true).lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }).limit(12);
+        posts = pr.data || [];
+      }
+      var first = r.data.blocks[0] && r.data.blocks[0].type;
+      done('<div class="blocks">' + (first === 'hero' ? '' : '<h1 class="page-title">' + esc(r.data.title) + '</h1>') + blocksHtml(r.data, posts) + '</div>');
+      return;
+    }
     done('<article class="article"><h1>' + esc(r.data.title) + '</h1><div class="content">' + clean(r.data.body_html) + '</div></article>');
   }
 

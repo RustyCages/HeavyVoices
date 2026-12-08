@@ -89,3 +89,53 @@ main.wrap { flex: 1; padding-top: 2rem; padding-bottom: 3rem; }
 .foot a { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) { .post-card { transition: none; } .post-card:hover { transform: none; } }
+
+/* ---------- Block (startsida och sidor byggda i redigeraren) ---------- */
+.btn { display: inline-block; padding: 0.7rem 1.5rem; border-radius: 999px; font: 700 1rem 'DM Sans', sans-serif; text-decoration: none; border: 1.5px solid var(--accent); transition: background 0.2s, color 0.2s, transform 0.2s; }
+.btn-primary { background: var(--accent); color: #17130d; }
+.btn-primary:hover { background: var(--accent-2); color: #17130d; transform: translateY(-1px); }
+.btn-outline { background: transparent; color: var(--accent); }
+.btn-outline:hover { background: rgba(229,169,104,0.12); color: var(--accent-2); }
+.blocks > .blk { margin: 0 0 2rem; }
+.blocks > .blk:last-child { margin-bottom: 0; }
+.page-title { margin-bottom: 1.4rem; }
+.t-center { text-align: center; } .t-right { text-align: right; }
+.blk-hero { position: relative; display: flex; align-items: center; border-radius: var(--radius); overflow: hidden; padding: 2.2rem 1.4rem; background: center / cover no-repeat; }
+.blk-hero.has-img::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,12,16,0.45), rgba(10,12,16,0.78)); }
+.blk-hero-in { position: relative; width: 100%; max-width: 760px; }
+.blk-hero.a-center { justify-content: center; text-align: center; } .blk-hero.a-center .blk-hero-in { margin: 0 auto; }
+.blk-hero.a-left { text-align: left; }
+.blk-hero.h-s { min-height: 160px; } .blk-hero.h-m { min-height: 280px; } .blk-hero.h-l { min-height: 440px; }
+.blk-hero .logo { width: min(320px, 70vw); filter: drop-shadow(0 0 40px rgba(229,179,82,0.25)); margin-bottom: 0.6rem; }
+.blk-hero h1 { margin: 0 0 0.5rem; }
+.blk-hero .sub { margin: 0 0 1.2rem; font-size: 1.15rem; color: #e7e9ee; }
+.blk-hero .btn-row { margin: 1.2rem 0 0; }
+.blk-hero .sub + .btn-row { margin-top: 0; }
+.blk-image { margin-left: 0; margin-right: 0; }
+.blk-image img { display: block; border-radius: var(--radius); margin: 0 auto; }
+.blk-image.w-small img { max-width: 360px; } .blk-image.w-wide img { max-width: 100%; } .blk-image.w-full img { width: 100%; }
+figcaption { margin-top: 0.5rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
+.blk-textimage { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; align-items: center; }
+.blk-textimage.s-left .ti-img { order: -1; }
+.blk-textimage.no-img { grid-template-columns: 1fr; }
+.blk-textimage .ti-img img { width: 100%; border-radius: var(--radius); display: block; }
+.blk-columns { display: grid; gap: 1.6rem; }
+.blk-columns.n-2 { grid-template-columns: repeat(2, 1fr); } .blk-columns.n-3 { grid-template-columns: repeat(3, 1fr); }
+.blk-btn { margin-top: 0; margin-bottom: 0; } .blk-btn.a-center { text-align: center; } .blk-btn.a-left { text-align: left; } .blk-btn.a-right { text-align: right; }
+.blk-video .ratio { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: #0d0f13; }
+.blk-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.blk-gallery { display: grid; gap: 0.7rem; }
+.blk-gallery.n-2 { grid-template-columns: repeat(2, 1fr); } .blk-gallery.n-3 { grid-template-columns: repeat(3, 1fr); } .blk-gallery.n-4 { grid-template-columns: repeat(4, 1fr); }
+.blk-gallery a { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 10px; background: #0d0f13; }
+.blk-gallery img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s; }
+.blk-gallery a:hover img { transform: scale(1.04); }
+.blk-news h2 { margin-top: 0; }
+.blk-divider.sp-s { padding: 0.4rem 0; } .blk-divider.sp-m { padding: 1.2rem 0; } .blk-divider.sp-l { padding: 2.4rem 0; }
+.blk-divider hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
+@media (max-width: 680px) {
+  .blk-textimage, .blk-columns.n-2, .blk-columns.n-3 { grid-template-columns: 1fr; }
+  .blk-textimage.s-left .ti-img { order: 0; }
+  .blk-gallery.n-3, .blk-gallery.n-4 { grid-template-columns: repeat(2, 1fr); }
+  .blk-hero.h-l { min-height: 340px; }
+}
+@media (prefers-reduced-motion: reduce) { .btn, .blk-gallery img { transition: none; } .blk-gallery a:hover img { transform: none; } }

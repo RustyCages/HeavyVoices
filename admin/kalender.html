@@ -360,7 +360,7 @@ function stammaRank(st) {
 
 async function loadAttendanceData() {
   const [{ data: mem }, { data: att }, { data: abs }] = await Promise.all([
-    supabaseClient.from('members').select('id, name, stamma').eq('status', 'approved').eq('is_test', false),
+    supabaseClient.from('members').select('id, name, stamma').eq('status', 'approved'),
     supabaseClient.from('attendance').select('event_id, member_id, checked_by'),
     supabaseClient.from('event_absences').select('event_id, member_id'),
   ]);

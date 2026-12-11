@@ -360,7 +360,7 @@ function stammaRank(st) {
 
 async function loadAttendanceData() {
   const [{ data: mem }, { data: att }, { data: abs }] = await Promise.all([
-    supabaseClient.from('members').select('id, name, stamma').eq('status', 'approved'),
+    supabaseClient.from('members').select('id, name, stamma').eq('status', 'approved').eq('is_test', false),
     supabaseClient.from('attendance').select('event_id, member_id, checked_by'),
     supabaseClient.from('event_absences').select('event_id, member_id'),
   ]);
@@ -679,10 +679,52 @@ async function renderFormPanel(evId, panel) {
     const rows = (data || []).sort((a, b) => (stammaRank(a.stamma) - stammaRank(b.stamma)) || svCollator.compare(a.name || '', b.name || ''));
     const fields = existing.fields || [];
     const mx = existing.max_responses;
-    box.innerHTML = `<h4>Svar (${rows.length}${mx ? ' av ' + mx : ''})</h4>` + (rows.length ? `
+    box.innerHTML = `<h4>Svar (${rows.length}${mx ? ' av ' + mx : ''})</h4><p style="margin:.3rem 0 .6rem"><button type="button" class="btn-outline r-add">＋ Lägg till anmälan</button></p><div class="r-form" hidden></div>` + (rows.length ? `
       <div class="frm-table-wrap"><table class="frm-table"><thead><tr><th>Namn</th><th>Stämma</th>${fields.map(f => `<th>${escapeAtt(f.label)}</th>`).join('')}<th></th></tr></thead>
-      <tbody>${rows.map(r => `<tr><td>${escapeAtt(r.name)}</td><td>${escapeAtt(r.stamma || '')}</td>${fields.map(f => `<td>${escapeAtt(answerText(f, r.answers?.[f.id]))}</td>`).join('')}<td><button type="button" class="btn-danger r-del" data-m="${r.member_id}" style="padding:.15rem .5rem;font-size:.8rem">Ta bort</button></td></tr>`).join('')}</tbody></table></div>
+      <tbody>${rows.map(r => `<tr><td>${escapeAtt(r.name)}</td><td>${escapeAtt(r.stamma || '')}</td>${fields.map(f => `<td>${escapeAtt(answerText(f, r.answers?.[f.id]))}</td>`).join('')}<td style="white-space:nowrap"><button type="button" class="btn-outline r-edit" data-m="${r.member_id}" style="padding:.15rem .5rem;font-size:.8rem">Ändra</button> <button type="button" class="btn-danger r-del" data-m="${r.member_id}" style="padding:.15rem .5rem;font-size:.8rem">Ta bort</button></td></tr>`).join('')}</tbody></table></div>
       <div class="att-export"><button type="button" class="r-csv">Ladda ner CSV</button></div>` : '<p class="text-muted">Inga anmälningar än.</p>');
+    // Admin lägger till eller ändrar en anmälan åt en medlem (hoppar över sista anmälningstid och max antal)
+    const formBox = box.querySelector('.r-form');
+    const showRespForm = (memberId, answers) => {
+      const have = new Set(rows.map(r => String(r.member_id)));
+      const cands = [...approvedMembers].filter(m => memberId ? String(m.id) === String(memberId) : !have.has(String(m.id)))
+        .sort((a, b) => (stammaRank(a.stamma) - stammaRank(b.stamma)) || svCollator.compare(a.name || '', b.name || ''));
+      const inputFor = f => {
+        const v = answers ? answers[f.id] : undefined, id = escapeAtt(f.id);
+        const lab = `<label style="display:block;margin:.5rem 0 .15rem">${escapeAtt(f.label)}${f.required ? ' *' : ''}</label>`;
+        if (f.type === 'checkbox') return `<label style="display:flex;gap:.5rem;align-items:center;margin:.5rem 0"><input type="checkbox" data-fid="${id}" ${v ? 'checked' : ''} style="width:auto;margin:0"> ${escapeAtt(f.label)}${f.required ? ' *' : ''}</label>`;
+        if (f.type === 'choice') return lab + `<select data-fid="${id}"><option value="">Välj…</option>${(f.options || []).map(o => `<option ${v === o ? 'selected' : ''}>${escapeAtt(o)}</option>`).join('')}</select>`;
+        if (f.type === 'long') return lab + `<textarea data-fid="${id}" rows="3" maxlength="2000">${escapeAtt(v ?? '')}</textarea>`;
+        if (f.type === 'number') return lab + `<input type="number" step="any" data-fid="${id}" value="${escapeAtt(v ?? '')}">`;
+        return lab + `<input type="text" data-fid="${id}" maxlength="2000" value="${escapeAtt(v ?? '')}">`;
+      };
+      formBox.hidden = false;
+      formBox.innerHTML = `<div class="card static" style="margin:0 0 .8rem"><strong>${memberId ? 'Ändra anmälan' : 'Lägg till anmälan'}</strong>
+        <label style="display:block;margin:.5rem 0 .15rem">Medlem</label>
+        <select class="rf-member"${memberId ? ' disabled' : ''}>${memberId ? '' : '<option value="">Välj medlem…</option>'}${cands.map(m => `<option value="${escapeAtt(m.id)}">${escapeAtt(m.name)}${m.stamma ? ' (' + escapeAtt(m.stamma) + ')' : ''}</option>`).join('')}</select>
+        ${fields.map(inputFor).join('')}
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.7rem"><button type="button" class="rf-save">Spara anmälan</button><button type="button" class="btn-outline rf-cancel">Avbryt</button></div>
+        <p class="error rf-msg" hidden></p></div>`;
+      if (memberId) formBox.querySelector('.rf-member').value = memberId;
+      const msg = t => { const m = formBox.querySelector('.rf-msg'); m.textContent = t || ''; m.hidden = !t; };
+      formBox.querySelector('.rf-cancel').onclick = () => { formBox.hidden = true; formBox.innerHTML = ''; };
+      formBox.querySelector('.rf-save').onclick = async () => {
+        const mid = formBox.querySelector('.rf-member').value;
+        if (!mid) { msg('Välj en medlem.'); return; }
+        const ans = {};
+        formBox.querySelectorAll('[data-fid]').forEach(el => { ans[el.dataset.fid] = el.type === 'checkbox' ? el.checked : el.value; });
+        const btn = formBox.querySelector('.rf-save'); btn.disabled = true; msg('');
+        const { error: e3 } = await supabaseClient.rpc('admin_set_event_response', { p_event: evId, p_member: mid, p_answers: ans });
+        btn.disabled = false;
+        if (e3) { msg(e3.message); return; }
+        await loadFormData(); loadEvents();
+      };
+    };
+    box.querySelector('.r-add').onclick = () => showRespForm(null, null);
+    box.querySelectorAll('.r-edit').forEach(b => b.onclick = () => {
+      const r = rows.find(x => String(x.member_id) === b.dataset.m);
+      if (r) showRespForm(r.member_id, r.answers || {});
+    });
     box.querySelectorAll('.r-del').forEach(b => b.onclick = async () => {
       if (!confirm('Ta bort den här anmälan?')) return;
       const { error: e2 } = await supabaseClient.rpc('admin_remove_event_response', { p_event: evId, p_member: b.dataset.m });

@@ -701,11 +701,17 @@ async function renderFormPanel(evId, panel) {
       formBox.hidden = false;
       formBox.innerHTML = `<div class="card static" style="margin:0 0 .8rem"><strong>${memberId ? 'Ändra anmälan' : 'Lägg till anmälan'}</strong>
         <label style="display:block;margin:.5rem 0 .15rem">Medlem</label>
-        <select class="rf-member"${memberId ? ' disabled' : ''}>${memberId ? '' : '<option value="">Välj medlem…</option>'}${cands.map(m => `<option value="${escapeAtt(m.id)}">${escapeAtt(m.name)}${m.stamma ? ' (' + escapeAtt(m.stamma) + ')' : ''}</option>`).join('')}</select>
+        ${memberId
+          ? `<div style="padding:.3rem 0"><strong>${escapeAtt((approvedMembers.find(m => String(m.id) === String(memberId)) || rows.find(r => String(r.member_id) === String(memberId)) || {}).name || '')}</strong></div><input type="hidden" class="rf-member" value="${escapeAtt(memberId)}">`
+          : `<input type="search" class="rf-search" placeholder="Sök medlem…" style="width:100%;box-sizing:border-box"><input type="hidden" class="rf-member" value="">
+             <div class="rf-list" style="margin-top:.4rem">${cands.map(m => `<label class="rf-opt" data-n="${escapeAtt((m.name || '').toLowerCase())}" style="display:flex;gap:.6rem;align-items:center;padding:.6rem .2rem;border-bottom:1px solid var(--border);cursor:pointer"><input type="radio" name="rfm" value="${escapeAtt(m.id)}" style="width:auto;margin:0"><span>${escapeAtt(m.name)}${m.stamma ? ' <span class="text-muted">(' + escapeAtt(m.stamma) + ')</span>' : ''}</span></label>`).join('') || '<p class="text-muted">Alla medlemmar har redan anmält sig.</p>'}</div>`}
         ${fields.map(inputFor).join('')}
         <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.7rem"><button type="button" class="rf-save">Spara anmälan</button><button type="button" class="btn-outline rf-cancel">Avbryt</button></div>
         <p class="error rf-msg" hidden></p></div>`;
-      if (memberId) formBox.querySelector('.rf-member').value = memberId;
+      const hid = formBox.querySelector('.rf-member');
+      formBox.querySelectorAll('input[name="rfm"]').forEach(r => r.onchange = () => { hid.value = r.value; });
+      const srch = formBox.querySelector('.rf-search');
+      if (srch) srch.oninput = () => { const q = srch.value.trim().toLowerCase(); formBox.querySelectorAll('.rf-opt').forEach(l => { l.hidden = q && !l.dataset.n.includes(q); l.style.display = l.hidden ? 'none' : 'flex'; }); };
       const msg = t => { const m = formBox.querySelector('.rf-msg'); m.textContent = t || ''; m.hidden = !t; };
       formBox.querySelector('.rf-cancel').onclick = () => { formBox.hidden = true; formBox.innerHTML = ''; };
       formBox.querySelector('.rf-save').onclick = async () => {

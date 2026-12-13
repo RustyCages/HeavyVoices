@@ -480,7 +480,19 @@ function renderAdminPanel() {
   }
   p.innerHTML = `<div class="row"><div><b>Synlighet</b><br><span id="visTxt"></span></div>
     <label class="switch"><input type="checkbox" id="visToggle"><span class="knob"></span><span>Öppen för alla medlemmar</span></label></div>
+    <div class="row" style="margin-top:1rem"><div><b>Gäster utan konto</b><br><span id="guestTxt"></span></div>
+    <label class="switch"><input type="checkbox" id="guestToggle"><span class="knob"></span><span>Öppen för gäster</span></label></div>
+    <div id="guestBox" hidden style="margin:.6rem 0 0">
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+        <label style="margin:0">Kod <input type="text" id="guestCode" maxlength="12" style="width:9rem;text-transform:uppercase;letter-spacing:.15em;text-align:center"></label>
+        <button type="button" class="btn-outline" id="guestSave">Spara kod</button>
+        <button type="button" class="btn-outline" id="guestNew">Ny slumpkod</button>
+        <button type="button" class="btn-outline" id="guestCopy">📋 Kopiera länk</button>
+      </div>
+      <p class="text-muted" style="font-size:.85rem;margin:.5rem 0 0" id="guestLink"></p>
+    </div>
     <div class="fw-admin" id="fwAdmin"></div>`;
+  initGuestAdmin();
   const t = document.getElementById('visToggle'), txt = document.getElementById('visTxt');
   const show = () => { t.checked = access.enabled; txt.textContent = access.enabled ? 'Medlemmarna kan öppna Party Mode genom att trycka 10 gånger på sin rollskylt (MEDLEM).' : 'Dold – bara admin kommer åt sidan.'; };
   show();
@@ -491,6 +503,44 @@ function renderAdminPanel() {
     access.enabled = want; show();
     if (want) { PartyFX.confetti(160, false); toast('🎉 Party Mode är öppnat för alla medlemmar'); } else toast('Party Mode är dolt igen');
   });
+}
+
+// ---------- gäster utan konto (kod eller länk) ----------
+async function initGuestAdmin() {
+  const t = document.getElementById('guestToggle'); if (!t) return;
+  const box = document.getElementById('guestBox'), txt = document.getElementById('guestTxt'), inp = document.getElementById('guestCode'), link = document.getElementById('guestLink');
+  const { data, error } = await supabaseClient.from('party_guest').select('enabled, code').eq('id', 1).maybeSingle();
+  if (error) { txt.textContent = 'Kunde inte läsa gästinställningen.'; t.disabled = true; return; }
+  let st = { enabled: !!(data && data.enabled), code: (data && data.code) || '' };
+  const url = () => location.origin + '/party/?kod=' + encodeURIComponent(st.code);
+  const draw = () => {
+    t.checked = st.enabled; box.hidden = !st.enabled; inp.value = st.code;
+    txt.textContent = st.enabled ? 'Gäster kommer åt Rockquiz, Mobilspel, Rock-TV och Radio (inte repertoaren) med koden eller länken. De når den genom att trycka 10 gånger på loggan på första sidan.' : 'Stängd – gäster kommer inte in.';
+    link.textContent = st.enabled && st.code ? 'Länk: ' + url() : '';
+  };
+  const rand = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = crypto.getRandomValues(new Uint32Array(6)); return [...r].map(x => A[x % A.length]).join(''); };
+  const save = async (patch) => {
+    const next = { ...st, ...patch };
+    const { error: e } = await supabaseClient.from('party_guest').upsert({ id: 1, enabled: next.enabled, code: next.code || null, updated_at: new Date().toISOString() });
+    if (e) { toast('Kunde inte spara: ' + e.message, 5000); return false; }
+    st = next; draw(); return true;
+  };
+  t.addEventListener('change', async () => {
+    const want = t.checked;
+    const code = st.code || rand();
+    if (!(await save({ enabled: want, code }))) { t.checked = !want; return; }
+    toast(want ? '🎉 Party Mode är öppet för gäster' : 'Gästläget är stängt');
+  });
+  document.getElementById('guestSave').addEventListener('click', async () => {
+    const c = inp.value.trim().toUpperCase();
+    if (c.length < 5) { toast('Koden måste vara minst 5 tecken', 4000); return; }
+    if (await save({ code: c })) toast('Koden är sparad');
+  });
+  document.getElementById('guestNew').addEventListener('click', async () => { if (await save({ code: rand() })) toast('Ny kod: ' + st.code + ' (den gamla slutar fungera)', 5000); });
+  document.getElementById('guestCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(url()); toast('Länken är kopierad'); } catch (e) { toast(url(), 8000); }
+  });
+  draw();
 }
 
 // ---------- låtar ----------

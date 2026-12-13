@@ -283,6 +283,7 @@
       const chunk = en.slice(i, i + 100);
       try {
         const { data, error } = await withTimeout(sb().functions.invoke('translate-quiz', {
+          headers: (typeof PartyGuest !== 'undefined' ? PartyGuest.headers() : {}),
           body: { items: chunk.map(x => ({ q: x.q, correct: x.correct, wrong: x.wrong, cat: x.cat, src: x.src, keepAnswers: x.cat === 'rock' || !!(CATS[x.cat] && CATS[x.cat].music) })) } }), 30000);
         if (error) throw error;
         if (data && data.error) lastNote = data.code === 'no_key' ? 'DeepL-nyckeln saknas – frågorna visas på engelska' : data.error;

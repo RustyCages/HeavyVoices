@@ -1,87 +1,327 @@
 <!DOCTYPE html>
 <html lang="sv">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="robots" content="noindex, nofollow">
-<title>Party — Heavy Voices</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="/css/style.css">
-<link rel="stylesheet" href="/css/party.css">
-<style>
-  .gate-box { max-width: 26rem; margin: 3rem auto 0; text-align: center; }
-  .gate-box input { width: 100%; box-sizing: border-box; text-align: center; text-transform: uppercase; letter-spacing: 0.25em; font-size: 1.6rem; padding: 0.7rem 1rem; margin: 0.8rem 0; }
-  .gate-err { color: #f87171; min-height: 1.4em; margin: 0.2rem 0 0.8rem; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Heavy Voices</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/icons/favicon-96.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#121418">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      font-family: Arial, sans-serif;
+    }
+
+    /* Videobakgrund */
+    .bg-video {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      min-width: 100%;
+      min-height: 100%;
+      width: auto;
+      height: auto;
+      z-index: 1;
+      transform: translate(-50%, -50%);
+      object-fit: cover;
+    }
+
+    #video-desktop { display: block; }
+    #video-mobile  { display: none; }
+
+    @media (max-width: 768px) {
+      #video-desktop { display: none; }
+      #video-mobile  { display: block; }
+    }
+
+    /* Logga in-knapp (under loggan) */
+    .login-btn {
+      position: relative;
+      overflow: hidden;
+      background-color: rgba(0, 0, 0, 0.6);
+      border: 1.5px solid #ffffff;
+      color: #ffffff;
+      padding: 9px 26px;
+      font-size: 16px;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border-radius: 4px;
+      text-decoration: none;
+      display: inline-block;
+      margin-bottom: 18px;
+      transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
+      animation: riseIn 0.9s cubic-bezier(.2,.7,.2,1) 0.9s both;
+    }
+    /* Ljusstråk som sveper över knappen */
+    .login-btn::after {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0; left: -60%;
+      width: 40%;
+      background: linear-gradient(100deg, transparent, rgba(229,179,82,0.55), transparent);
+      transform: skewX(-20deg);
+      animation: sweep 5s ease-in-out 2.5s infinite;
+      pointer-events: none;
+    }
+    .login-btn:hover {
+      background-color: #ffffff;
+      color: #000000;
+      box-shadow: 0 0 22px rgba(229,179,82,0.6);
+      transform: translateY(-2px);
+    }
+    .login-btn:active { transform: translateY(0) scale(0.97); }
+
+    /* Huvudbehållare centrerad mitt på skärmen */
+    .main-content {
+      position: fixed;
+      top: 36%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+      width: 90%;
+      max-width: 1000px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* Logotypen */
+    .main-content picture { display: contents; }
+    /* Lager: wrap = följer pekaren, float = svävar, img = intoning */
+    .logo-wrap {
+      position: relative;
+      width: 72%;
+      max-width: min(380px, 42vh); /* Ändra storlek på loggan här */
+      margin-bottom: 20px;
+      transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
+      transition: transform 0.25s ease-out;
+    }
+    /* Pulserande guldsken bakom loggan */
+    .logo-wrap::before {
+      content: '';
+      position: absolute;
+      inset: -18%;
+      background: radial-gradient(closest-side, rgba(229,179,82,0.35), rgba(229,179,82,0) 70%);
+      opacity: 0;
+      animation: glowIn 2s ease 0.4s forwards, glowPulse 5s ease-in-out 2.4s infinite;
+      pointer-events: none;
+    }
+    .logo-float { position: relative; animation: bob 7s ease-in-out 1.8s infinite; }
+    .logo {
+      width: 100%;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0px 4px 15px rgba(0, 0, 0, 0.8));
+      animation: logoIn 1.4s cubic-bezier(.2,.7,.2,1) both;
+    }
+
+    @keyframes logoIn {
+      from { opacity: 0; transform: scale(0.82); filter: blur(10px) drop-shadow(0px 4px 15px rgba(0,0,0,0.8)); }
+      to   { opacity: 1; transform: scale(1);    filter: blur(0)    drop-shadow(0px 4px 15px rgba(0,0,0,0.8)); }
+    }
+    @keyframes riseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+    @keyframes glowIn { to { opacity: 1; } }
+    @keyframes glowPulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: 0.6; } }
+    @keyframes sweep { 0%,70% { left: -60%; } 100% { left: 130%; } }
+    @keyframes quotesIn { from { opacity: 0; } to { opacity: 1; } }
+
+
+    /* Zoom in i dödskallen när man trycker Logga in */
+    .flash-overlay {
+      position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0;
+      background: radial-gradient(circle at 50% 38%, #fff 0%, #e5b352 28%, #000 75%);
+    }
+    body.leaving .main-content .quote-box,
+    body.leaving .main-content .login-btn { opacity: 0; transition: opacity 0.35s ease; animation: none; }
+    body.leaving .logo-wrap::before { animation: none; opacity: 1; transition: opacity 0.4s; }
+    body.leaving .logo-float { animation: none; }
+    body.leaving .logo-wrap { transition: none; will-change: transform; }
+    body.leaving .logo { filter: none; animation: none; }
+    body.leaving .logo-wrap::before { display: none; }
+    body.leaving .bg-video { transition: opacity 0.9s ease; opacity: 0.2; }
+
+    /* Respektera "minska rörelse" */
+    @media (prefers-reduced-motion: reduce) {
+      .logo, .logo-float, .logo-wrap::before, .login-btn, .login-btn::after, .quote-box { animation: none !important; }
+      .logo-wrap::before { opacity: 1; }
+      .logo-wrap { transition: none; }
+    }
+
+    /* Ramlös textruta för citat */
+    .quote-box {
+      width: 100%;
+      min-height: 90px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 10px;
+      animation: quotesIn 1.2s ease 1.5s both;
+    }
+
+    .quote {
+      position: absolute;
+      font-style: italic;
+      font-size: 1.25rem;
+      line-height: 1.5;
+      color: #ffffff;
+      text-shadow: 2px 2px 10px rgba(0, 0, 0, 0.9), 0px 0px 5px rgba(0, 0, 0, 0.9);
+      opacity: 0;
+      transform: translateY(10px);
+      filter: blur(4px);
+      transition: opacity 1.2s ease-in-out, transform 1.2s ease-out, filter 1.2s ease-out;
+      width: 100%;
+    }
+
+    .quote.active {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    .author {
+      font-style: normal;
+      font-weight: bold;
+      color: #e5b352; /* Guldfärgad ton på artistnamnen */
+      display: inline-block;
+      margin-left: 6px;
+    }
+
+    /* Mindre textstorlek på mobiler */
+    @media (max-width: 600px) {
+      .quote {
+        font-size: 1.05rem;
+      }
+      .logo-wrap {
+        width: 58%;
+        max-width: 260px;
+        margin-top: 24px;
+        margin-bottom: 14px;
+      }
+      .login-btn { padding: 8px 22px; font-size: 15px; margin-bottom: 14px; }
+    }
+  </style>
 </head>
 <body>
-<header class="site-header site-header--small"><a href="/" class="site-logo-link" aria-label="Heavy Voices"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
-<div class="container">
-  <section id="gate" class="gate-box" hidden>
-    <h1 class="party-title">Party <span class="hot">Mode</span></h1>
-    <p class="party-sub">Skriv in koden du har fått.</p>
-    <form id="gateForm" autocomplete="off">
-      <input type="text" id="gateCode" maxlength="12" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Kod">
-      <p class="gate-err" id="gateErr" role="status"></p>
-      <button type="submit" class="btn" id="gateBtn">Öppna</button>
-    </form>
-  </section>
 
-  <section id="hub" hidden>
-    <h1 class="party-title">Party <span class="hot">Mode</span></h1>
-    <p class="party-sub">Ställ fram skärmen, dra upp volymen – välj vad ni vill göra.</p>
-    <div class="party-tiles">
-      <a class="party-tile" href="/medlem/party-quiz.html">
-        <span class="emo">🧠</span><h3>Rockquiz</h3>
-        <p>Rockfrågor, gissa låten och fortsätt raden – spela i lag. Alla svarar på sin mobil genom att skanna en QR-kod.</p>
-      </a>
-      <a class="party-tile" href="/medlem/party-spel.html">
-        <span class="emo">📱</span><h3>Mobilspel</h3>
-        <p>Ritleken, Mimleken, Låtbingo, Yatzy, Snabbaste fingret, Bluffen och mer – alla spelar på sin egen mobil.</p>
-      </a>
-      <a class="party-tile" href="/medlem/party-tv.html">
-        <span class="emo">📺</span><h3>Rock-TV</h3>
-        <p>En gammal tjock-TV som slumpar hårdrocksvideor – vrid på kanalratten.</p>
-      </a>
-      <a class="party-tile" href="/medlem/party-radio.html">
-        <span class="emo">📻</span><h3>Bergsprängaren</h3>
-        <p>Riktiga hårdrockskanaler på radion – spela här eller casta till Google Home.</p>
-      </a>
+  <!-- Videobakgrund (Dator) -->
+  <video autoplay loop muted playsinline id="video-desktop" class="bg-video">
+    <source src="heavyvoices-desktop.mp4" type="video/mp4">
+  </video>
+
+  <!-- Videobakgrund (Mobil) -->
+  <video autoplay loop muted playsinline id="video-mobile" class="bg-video">
+    <source src="heavyvoices-mobile.mp4" type="video/mp4">
+  </video>
+
+  <!-- Centrerat innehåll: Logga + Citat -->
+  <div class="main-content">
+    <div class="logo-wrap" id="logoWrap"><div class="logo-float"><picture><source srcset="/icons/logo-large.webp" type="image/webp"><img src="/icons/logo-large.png" alt="Heavy Voices" class="logo" width="1200" height="924"></picture></div></div>
+
+    <a href="https://heavyvoices.se/logga-in.html" class="login-btn">Logga in</a>
+
+    <!-- Ramlös textruta med roterande citat -->
+    <div class="quote-box">
+      <div class="quote active">
+        "If heavy metal bands ruled the world, we'd be a lot better off" <span class="author">- Bruce Dickinson</span>
+      </div>
+      <div class="quote">
+        "Heavy metal is always going to be there. At its core, it's all about a primitive connection we all need to keep in our lives" <span class="author">— Rob Halford</span>
+      </div>
+      <div class="quote">
+        "The misunderstanding out there is that we are a 'hard rock' band or a 'heavy metal' band. We've only ever been a rock n' roll band" <span class="author">- Angus Young</span>
+      </div>
+      <div class="quote">
+        "Yeah!" <span class="author">- James Hetfield</span>
+      </div>
     </div>
-    <p class="text-muted" style="text-align:center;margin-top:1.5rem;">Ska du bara delta i ett spel? Skanna QR-koden på storbildsskärmen – du behöver ingen kod.</p>
-  </section>
-</div>
+  </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/supabase-config.js"></script>
-<script src="/js/party.js"></script>
-<script>
-const $ = id => document.getElementById(id);
-async function open_(code) {
-  if (await PartyGuest.check(code)) {
-    try { sessionStorage.setItem(PartyGuest.KEY, code.toUpperCase()); } catch (e) {}
-    $('gate').hidden = true; $('hub').hidden = false;
-    return true;
-  }
-  return false;
-}
-$('gateForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const code = $('gateCode').value.trim();
-  if (!code) return;
-  $('gateBtn').disabled = true; $('gateErr').textContent = '';
-  const ok = await open_(code);
-  $('gateBtn').disabled = false;
-  if (!ok) { $('gateErr').textContent = 'Fel kod, eller så är Party Mode stängt just nu.'; $('gateCode').select(); }
-});
-(async () => {
-  const code = PartyGuest.code();
-  if (code && await open_(code)) return;
-  PartyGuest.forget();
-  $('gate').hidden = false;
-  if (code) $('gateErr').textContent = 'Koden fungerar inte, eller så är Party Mode stängt just nu.';
-  $('gateCode').focus();
-})();
-</script>
+  <div class="flash-overlay" id="flash"></div>
+  <div class="flash-overlay" id="blackout" style="background:#000; z-index:11"></div>
+
+  <!-- Skript som tonar och växlar citat automatiskt -->
+  <script>
+    const quotes = document.querySelectorAll('.quote');
+    let currentQuote = 0;
+
+    setInterval(() => {
+      quotes[currentQuote].classList.remove('active');
+      currentQuote = (currentQuote + 1) % quotes.length;
+      quotes[currentQuote].classList.add('active');
+    }, 5000); // Byter citat var 5:e sekund
+
+    // Loggan följer pekaren lite grann (bara mus, inte på touch)
+    const logoWrap = document.getElementById('logoWrap');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const x = (e.clientX / innerWidth - 0.5) * 2, y = (e.clientY / innerHeight - 0.5) * 2;
+        logoWrap.style.setProperty('--px', (x * 10).toFixed(1) + 'px');
+        logoWrap.style.setProperty('--py', (y * 7).toFixed(1) + 'px');
+      });
+    }
+
+    // Dold ingång: tryck 10 gånger på loggan (högst 2 s mellan trycken) öppnar Party Mode för gäster
+    (function () {
+      let n = 0, t = 0;
+      logoWrap.addEventListener('click', () => {
+        const now = Date.now();
+        n = (now - t > 2000) ? 1 : n + 1; t = now;
+        if (n >= 10) { n = 0; window.location.href = '/party/'; }
+      });
+    })();
+
+    // Klick på Logga in: zooma in i loggan (dödskallen) och tona ut, sedan vidare
+    const loginBtn = document.querySelector('.login-btn');
+    const goLogin = () => { window.location.href = loginBtn.href; };
+    loginBtn.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !logoWrap.animate) return;
+      e.preventDefault();
+      if (document.body.classList.contains('leaving')) return;
+      document.body.classList.add('leaving');
+      const img = logoWrap.querySelector('.logo');
+      logoWrap.style.transformOrigin = '50% 26%'; // dödskallen
+      logoWrap.style.setProperty('--px', '0px'); logoWrap.style.setProperty('--py', '0px');
+      const zoom = logoWrap.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: 0.25 }, { transform: 'scale(14)' }],
+        { duration: 1100, easing: 'cubic-bezier(.6,0,.9,.4)', fill: 'forwards' });
+      document.getElementById('flash').animate(
+        [{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }],
+        { duration: 1100, easing: 'ease-in', fill: 'forwards' });
+      // Blixten tonar ner till svart precis innan sidbytet
+      const black = document.getElementById('blackout').animate(
+        [{ opacity: 0 }, { opacity: 1 }],
+        { duration: 500, delay: 900, easing: 'ease-in-out', fill: 'forwards' });
+      let done = false; const go = () => { if (!done) { done = true; goLogin(); } };
+      black.onfinish = go; setTimeout(go, 2000); // reserv om animationen hänger sig
+    });
+    // Tillbaka-knappen (bfcache): återställ sidan
+    window.addEventListener('pageshow', (e) => {
+      if (!e.persisted) return;
+      document.body.classList.remove('leaving');
+      logoWrap.getAnimations().forEach(a => a.cancel());
+      document.getElementById('flash').getAnimations().forEach(a => a.cancel());
+      document.getElementById('blackout').getAnimations().forEach(a => a.cancel());
+    });
+  </script>
+
 </body>
 </html>

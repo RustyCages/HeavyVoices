@@ -1,1 +1,87 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Party — Heavy Voices</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/party.css">
+<style>
+  .gate-box { max-width: 26rem; margin: 3rem auto 0; text-align: center; }
+  .gate-box input { width: 100%; box-sizing: border-box; text-align: center; text-transform: uppercase; letter-spacing: 0.25em; font-size: 1.6rem; padding: 0.7rem 1rem; margin: 0.8rem 0; }
+  .gate-err { color: #f87171; min-height: 1.4em; margin: 0.2rem 0 0.8rem; }
+</style>
+</head>
+<body>
+<header class="site-header site-header--small"><a href="/" class="site-logo-link" aria-label="Heavy Voices"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
+<div class="container">
+  <section id="gate" class="gate-box" hidden>
+    <h1 class="party-title">Party <span class="hot">Mode</span></h1>
+    <p class="party-sub">Skriv in koden du har fått.</p>
+    <form id="gateForm" autocomplete="off">
+      <input type="text" id="gateCode" maxlength="12" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Kod">
+      <p class="gate-err" id="gateErr" role="status"></p>
+      <button type="submit" class="btn" id="gateBtn">Öppna</button>
+    </form>
+  </section>
 
+  <section id="hub" hidden>
+    <h1 class="party-title">Party <span class="hot">Mode</span></h1>
+    <p class="party-sub">Ställ fram skärmen, dra upp volymen – välj vad ni vill göra.</p>
+    <div class="party-tiles">
+      <a class="party-tile" href="/medlem/party-quiz.html">
+        <span class="emo">🧠</span><h3>Rockquiz</h3>
+        <p>Rockfrågor, gissa låten och fortsätt raden – spela i lag. Alla svarar på sin mobil genom att skanna en QR-kod.</p>
+      </a>
+      <a class="party-tile" href="/medlem/party-spel.html">
+        <span class="emo">📱</span><h3>Mobilspel</h3>
+        <p>Ritleken, Mimleken, Låtbingo, Yatzy, Snabbaste fingret, Bluffen och mer – alla spelar på sin egen mobil.</p>
+      </a>
+      <a class="party-tile" href="/medlem/party-tv.html">
+        <span class="emo">📺</span><h3>Rock-TV</h3>
+        <p>En gammal tjock-TV som slumpar hårdrocksvideor – vrid på kanalratten.</p>
+      </a>
+      <a class="party-tile" href="/medlem/party-radio.html">
+        <span class="emo">📻</span><h3>Bergsprängaren</h3>
+        <p>Riktiga hårdrockskanaler på radion – spela här eller casta till Google Home.</p>
+      </a>
+    </div>
+    <p class="text-muted" style="text-align:center;margin-top:1.5rem;">Ska du bara delta i ett spel? Skanna QR-koden på storbildsskärmen – du behöver ingen kod.</p>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/party.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+async function open_(code) {
+  if (await PartyGuest.check(code)) {
+    try { sessionStorage.setItem(PartyGuest.KEY, code.toUpperCase()); } catch (e) {}
+    $('gate').hidden = true; $('hub').hidden = false;
+    return true;
+  }
+  return false;
+}
+$('gateForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('gateCode').value.trim();
+  if (!code) return;
+  $('gateBtn').disabled = true; $('gateErr').textContent = '';
+  const ok = await open_(code);
+  $('gateBtn').disabled = false;
+  if (!ok) { $('gateErr').textContent = 'Fel kod, eller så är Party Mode stängt just nu.'; $('gateCode').select(); }
+});
+(async () => {
+  const code = PartyGuest.code();
+  if (code && await open_(code)) return;
+  PartyGuest.forget();
+  $('gate').hidden = false;
+  if (code) $('gateErr').textContent = 'Koden fungerar inte, eller så är Party Mode stängt just nu.';
+  $('gateCode').focus();
+})();
+</script>
+</body>
+</html>

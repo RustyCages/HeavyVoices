@@ -3,7 +3,50 @@
 //  • PartyFX: konfetti (canvas, inga bibliotek). Riktiga fyrverkerier = uppladdade videor (se party.html)
 // Kräver supabase-config.js + auth.js.
 
+// ---------- Gäståtkomst: Party Mode utan konto, med kod eller länk (/party/?kod=ABC123) ----------
+const PartyGuest = {
+  KEY: 'hv-party-code',
+  // koden ur adressen (?kod=) eller den som sparats i den här fliken
+  code() {
+    try {
+      const u = new URLSearchParams(location.search).get('kod');
+      if (u && u.trim()) { sessionStorage.setItem(this.KEY, u.trim().toUpperCase()); history.replaceState(null, '', location.pathname + location.hash); }
+      return sessionStorage.getItem(this.KEY) || '';
+    } catch (e) { return ''; }
+  },
+  async check(code) {
+    if (!code) return false;
+    try { const { data, error } = await supabaseClient.rpc('party_guest_check', { p_code: code }); return !error && data === true; } catch (e) { return false; }
+  },
+  forget() { try { sessionStorage.removeItem(this.KEY); } catch (e) {} },
+  // rubrik som följer med anrop till edge functions (översättning av quizfrågor)
+  headers() { const c = this.code(); return window.HV_GUEST && c ? { 'x-party-code': c } : {}; },
+  // i gästläge ska länkar "tillbaka" gå till gästsidan i stället för medlemssidorna
+  install() {
+    window.HV_GUEST = true;
+    document.documentElement.classList.add('party-guest');
+    document.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (!a) return;
+      const h = a.getAttribute('href');
+      if (h === '/medlem/' || h === '/medlem/party.html' || h === '/medlem/index.html') { e.preventDefault(); location.href = '/party/'; }
+    }, true);
+  }
+};
+
 async function requirePartyAccess() {
+  let session = null;
+  try { session = (await supabaseClient.auth.getSession()).data.session; } catch (e) {}
+  if (!session) {
+    // Ingen inloggning: släpp in gäster med giltig kod
+    if (await PartyGuest.check(PartyGuest.code())) {
+      PartyGuest.install();
+      return { member: null, isAdmin: false, enabled: true, tableOk: true, guest: true };
+    }
+    PartyGuest.forget();
+    window.location.href = '/party/';
+    return null;
+  }
   const member = await requireAuth();
   if (!member) return null;
   const isAdmin = isSongEditor(member); // admin + stämledare

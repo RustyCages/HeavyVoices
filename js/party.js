@@ -34,6 +34,23 @@ const PartyGuest = {
   }
 };
 
+// ---------- "Party Mode" under loggan på alla Partysidor (hoppar över startsidorna som redan har rubriken) ----------
+(function () {
+  function add() {
+    const header = document.querySelector('.site-header');
+    if (!header || document.querySelector('.party-brand') || /^\/(medlem\/party\.html|party\/(index\.html)?)$/.test(location.pathname)) return;   // startsidorna har redan rubriken
+    if (!document.getElementById('partyBrandCss')) {
+      const st = document.createElement('style'); st.id = 'partyBrandCss';
+      st.textContent = '.party-brand{text-align:center;margin:-0.2rem 0 0.6rem;line-height:1}.party-brand a{display:inline-block;font-family:"Roboto Condensed",sans-serif;font-weight:700;font-size:1.05rem;letter-spacing:.28em;text-transform:uppercase;color:#e5e7eb;text-decoration:none;padding:.15rem .5rem}.party-brand a span{color:var(--accent,#E5A968)}.party-brand a:hover{color:#fff}';
+      document.head.appendChild(st);
+    }
+    const d = document.createElement('div'); d.className = 'party-brand';
+    d.innerHTML = '<a href="/medlem/party.html" aria-label="Party Mode – startsida">Party <span>Mode</span></a>';
+    header.insertAdjacentElement('afterend', d);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();
+
 async function requirePartyAccess() {
   let session = null;
   try { session = (await supabaseClient.auth.getSession()).data.session; } catch (e) {}

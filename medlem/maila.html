@@ -146,6 +146,8 @@ async function loadSent() {
   if (error || !data) { $('denied').hidden = false; return; }
   groups = data.groups || []; members = data.members || []; memberships = data.memberships || [];
   $('mailBox').hidden = false;
+  const pre = new URLSearchParams(location.search).get('grupp');
+  if (pre) idsOfGroup(pre).forEach(i => selected.add(i));
   renderGroups(); renderList(); loadSent();
 })();
 </script>

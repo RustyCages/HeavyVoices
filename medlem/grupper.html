@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grupper — Heavy Voices</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed&family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/ui-mode.js"></script>
+<style>
+  .grp-head { display:flex; justify-content:space-between; align-items:center; gap:0.6rem; flex-wrap:wrap; }
+  .grp-list { margin:0.6rem 0 0; padding:0; list-style:none; columns:2 12rem; font-size:0.92rem; }
+  .grp-list li { padding:0.15rem 0; break-inside:avoid; }
+  h2.sec { margin:1.4rem 0 0.5rem; font-size:1.1rem; }
+  .grp-card { margin-bottom:0.7rem; }
+</style>
+</head>
+<body>
+<header class="site-header site-header--small"><a href="/medlem/" class="site-logo-link" aria-label="Heavy Voices – till startsidan"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
+<div class="container">
+  <a href="/medlem/" class="back-btn">&larr; Tillbaka</a>
+  <h1>Grupper</h1>
+  <p class="text-muted">Välj en grupp för att skicka mejl till alla i den. Du kan också välja enskilda medlemmar under Maila medlemmar.</p>
+  <div id="denied" class="card static" hidden>Du har inte behörighet till den här sidan.</div>
+  <div id="loading" class="text-muted">Laddar...</div>
+  <div id="grpBox" hidden></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+(async function () {
+  const me = await requireAuth();
+  if (!me) return;
+  const { data, error } = await supabaseClient.rpc('mail_compose_data');
+  document.getElementById('loading').hidden = true;
+  if (error || !data) { document.getElementById('denied').hidden = false; return; }
+  const groups = data.groups || [], members = data.members || [], ms = data.memberships || [];
+  const byId = new Map(members.map(m => [m.id, m]));
+  const card = g => {
+    const list = ms.filter(x => x.group_id === g.id).map(x => byId.get(x.member_id)).filter(Boolean)
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), 'sv'));
+    const withMail = list.filter(m => m.has_email).length;
+    return '<div class="card static grp-card"><div class="grp-head"><div><strong>' + esc(g.name) + '</strong><br><span class="text-muted" style="font-size:0.85rem;">' +
+      list.length + (list.length === 1 ? ' medlem' : ' medlemmar') + (withMail !== list.length ? ' · ' + withMail + ' med e-post' : '') + '</span></div>' +
+      (withMail ? '<a class="btn-gold" href="/medlem/maila.html?grupp=' + encodeURIComponent(g.id) + '">Maila gruppen</a>' : '') + '</div>' +
+      (list.length ? '<details style="margin-top:0.5rem;"><summary class="text-muted" style="cursor:pointer;">Visa medlemmar</summary><ul class="grp-list">' +
+        list.map(m => '<li>' + esc(m.name) + '</li>').join('') + '</ul></details>' : '') + '</div>';
+  };
+  const arbete = groups.filter(g => g.kind === 'arbete'), stamma = groups.filter(g => g.kind !== 'arbete');
+  let html = '';
+  if (arbete.length) html += '<h2 class="sec">Arbetsgrupper</h2>' + arbete.map(card).join('');
+  if (stamma.length) html += '<h2 class="sec">Stämmor</h2>' + stamma.map(card).join('');
+  const box = document.getElementById('grpBox');
+  box.innerHTML = html || '<div class="card static">Inga grupper.</div>';
+  box.hidden = false;
+})();
+</script>
+</body>
+</html>

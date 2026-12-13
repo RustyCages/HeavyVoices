@@ -220,7 +220,7 @@ async function youtubeVideo() {
       try {
         const { data: { session } } = await supabaseClient.auth.getSession();
         const res = await fetch(`${SUPABASE_URL}/functions/v1/youtube-search`, {
-          method: 'POST', headers: { 'Authorization': `Bearer ${session.access_token}`, 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+          method: 'POST', headers: Object.assign({ 'Authorization': `Bearer ${session ? session.access_token : SUPABASE_ANON_KEY}`, 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, PartyGuest.headers()),
           body: JSON.stringify({ q: genre.yt ? genre.yt(a) : `${a} official music video`, raw: true }),
         });
         const out = await res.json().catch(() => ({}));

@@ -535,6 +535,7 @@ window.addEventListener('beforeunload', closeRoom);
   const acc = await requirePartyAccess();
   if (!acc) return;
   document.documentElement.classList.remove('gate');
+  if (acc.guest) document.querySelectorAll('[data-game="hero"]').forEach(e => e.remove());   // Rock Hero använder körens repertoar
   PartyMedia.lobbyMusic(true);
 })();
 </script>

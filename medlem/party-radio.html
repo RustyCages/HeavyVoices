@@ -105,9 +105,6 @@
   .deckbar .vol { color: #bbb; }
   @media (max-width: 760px) { .deckbar { grid-template-columns: 1fr; justify-items: center; } }
   .btns button[hidden] { display: none; }
-  .genres { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin-top: 1.4rem; }
-  .genres button { background: rgba(255,255,255,0.06); color: #d1d5db; border: 1px solid var(--border); padding: 0.5rem 0.9rem; }
-  .genres button[aria-pressed="true"] { background: var(--accent); color: #111317; border-color: var(--accent); }
   .voice { margin-top: 1.4rem; padding: 0.9rem 1rem; border-radius: 0.9rem; background: rgba(255,255,255,0.04); border: 1px solid var(--border); }
   .voice summary { cursor: pointer; }
   .voice p { font-size: 0.88rem; }
@@ -126,7 +123,7 @@
   <section>
     <div class="party-top"><a href="/medlem/party.html" class="back-btn">&larr; Party</a><span data-install-own="radio" data-install-app="Installera Bergsprängaren som app" hidden style="margin-left:auto"></span></div>
     <h1 class="party-title">Bergs<span class="hot">prängaren</span></h1>
-    <p class="party-sub">Skruva upp! Riktiga radiokanaler – hårdrock, punk, stoner eller 50–60-tal. Spela här eller casta till Google Home.</p>
+    <p class="party-sub">Skruva upp! Riktiga radiokanaler med rock och metal. Spela här eller casta till Google Home.</p>
 
     <div class="bb-stage">
       <div class="bb" id="bb">
@@ -157,7 +154,6 @@
       </div>
       <p class="info" id="info"></p>
     </div>
-    <div class="genres" id="genres" role="group" aria-label="Genre"></div>
     <div class="stations" id="stations" hidden></div>
     <div class="cast-help" id="castHelp" hidden>
       <button type="button" class="cast-x" id="castHelpX" aria-label="Stäng">✕</button>
@@ -196,7 +192,7 @@ $('eq').innerHTML = Array.from({ length: 14 }, (_, i) => `<i style="animation-de
 
 const audio = new Audio(); audio.preload = 'none';
 let stations = [], si = 0, playing = false, loadingStations = null, current = -1;
-// genre: radio-browser-taggar per genre (js/party-genres.js), standard rock & metal
+// genre: radio-browser-taggar (js/party-genres.js), alltid rock & metal
 const RADIO_GENRES = PARTY_GENRES.filter(g => g.tags);
 let genre = RADIO_GENRES[0];
 const stationCache = new Map();
@@ -309,22 +305,6 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   else if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') prev();
 });
-
-// ---------- genrer ----------
-function renderGenres() {
-  $('genres').innerHTML = RADIO_GENRES.map(g => `<button type="button" data-g="${g.id}" aria-pressed="${g === genre}">${g.emo} ${esc(g.name)}</button>`).join('');
-  $('genres').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setGenre(b.dataset.g)));
-}
-async function setGenre(id) {
-  const g = partyGenre(id);
-  if (g === genre) return;
-  const wasPlaying = playing;
-  genre = g; si = 0; renderGenres();
-  setLcd('SÖKER ' + g.name.toUpperCase() + '…', '');
-  try { if (loadingStations) await loadingStations.catch(() => {}); await loadStations(); if (wasPlaying || PartyCast.connected) tune(0); else setLcd(g.name.toUpperCase() + ' – TRYCK PÅ PLAY ▶', ''); }
-  catch (e) { setLcd('INGEN SIGNAL', ''); toast(`Hittade inga ${g.name.toLowerCase()}-kanaler – kolla nätet`); }
-}
-renderGenres();
 
 // ---------- casta till Google Home / Chromecast (och AirPlay i Safari) ----------
 PartyCast.button($('castBtn'), (on, dev) => on ? `📡 ${dev}` : '📡 Casta', () => {

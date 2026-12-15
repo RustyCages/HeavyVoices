@@ -252,6 +252,31 @@ async function requirePartyAccess() {
 
   root.PartyMedia = { load, lobbyMusic, celebrate };
 
+  // Party-ikoner: linjeikoner i samma stil som huvudmenyerna (24×24, currentColor).
+  // <span class="ico" data-icon="mic"></span> fylls i automatiskt; PartyIcons.svg('mic') ger själva SVG:n.
+  const ICONS = {
+    mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+    quiz: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+    phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
+    tv: '<rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/>',
+    radio: '<rect x="2" y="7" width="20" height="14" rx="2"/><circle cx="7.5" cy="14" r="3"/><circle cx="16.5" cy="14" r="3"/><path d="M7 7V4h10v3"/><path d="M11 10.5h2"/>',
+    draw: '<path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+    mime: '<path d="M4 4h16v6a8 8 0 0 1-16 0z"/><path d="M8.5 9h.01M15.5 9h.01"/><path d="M9 14c1.8 1.4 4.2 1.4 6 0"/>',
+    bingo: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><circle cx="6" cy="6" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="18" cy="18" r="1" fill="currentColor"/>',
+    buzz: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+    bluff: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9.5 8.5a2.5 2.5 0 0 1 4.8 1c0 1.5-2.3 2-2.3 3"/><path d="M12 15h.01"/>',
+    tartbitar: '<path d="M3 20h18"/><path d="M4 20v-9l16-5v14"/><path d="M4 11h16"/><path d="M4 15.5h16"/>',
+    tavlan: '<rect x="2" y="4" width="20" height="16" rx="1.5"/><path d="M2 9.5h20M2 15h20M8.7 4v16M15.3 4v16"/>',
+    miljonar: '<path d="M3 21h4v-4h4v-4h4V9h4V5h2"/><path d="M3 21h18"/>',
+    ledtradar: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    tidslinje: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+    game: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h4M8 10v4"/><path d="M15 13h.01M18 11h.01"/>',
+  };
+  const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.game}</svg>`;
+  const fillIcons = (rootEl) => (rootEl || document).querySelectorAll('[data-icon]:not([data-icon-done])').forEach(el => { el.innerHTML = svg(el.dataset.icon); el.dataset.iconDone = '1'; });
+  root.PartyIcons = { svg, fill: fillIcons, has: (n) => !!ICONS[n] };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => fillIcons()); else fillIcons();
+
   // knappar på mobilens slutskärm (spel.html, spela.html, tidslinjen.html)
   // "Nytt spel" skickar händelsen hv-newgame som sidan lyssnar på (lämna rummet → kodformuläret)
   root.partyEndButtons = () => `<div class="end-acts"><button type="button" class="btn-outline" data-newgame>🎮 Nytt spel med ny kod</button><a class="btn btn-outline" href="/">🏠 Till Heavy Voices</a></div>

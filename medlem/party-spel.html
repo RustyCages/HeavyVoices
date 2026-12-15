@@ -79,7 +79,7 @@
     <a href="/medlem/party.html" class="back-btn">&larr; Party</a>
     <h1 class="party-title">Mobil<span class="hot">spel</span></h1>
     <p class="party-sub">Spel där alla är med på sin egen mobil – storbildsskärmen visar spelet.</p>
-    <div class="party-tiles" id="gameTiles"></div>
+    <div id="gameTiles"></div>
   </section>
 
   <!-- inställningar -->
@@ -191,8 +191,26 @@ function show(id) {
 let game = 'draw', rounds = 1, turnSec = 80, optv = {};
 
 // ---------- meny & inställningar ----------
-$('gameTiles').innerHTML = Object.values(GAMES).map(g => `<button type="button" class="party-tile" data-game="${g.id}"><span class="emo">${g.emo}</span><h3>${esc(g.name.replace(/^\S+\s/, ''))}</h3><p>${esc(g.desc)}</p></button>`).join('');
-$('gameTiles').insertAdjacentHTML('beforeend', `<a class="party-tile" href="/medlem/party-tidslinje.html"><span class="emo">🕰️</span><h3>Tidslinjen</h3><p>Lyssna och placera låten rätt i tiden – först till 8 kort vinner.</p></a>`);
+// spelen grupperade under guldlister; ikon = PartyIcons med spelets id (emoji som reserv)
+const GROUPS = [
+  ['Sällskapslekar', ['draw', 'mime', 'bluff']],
+  ['Musik', ['bingo', 'buzz', 'tidslinje']],
+  ['Frågesport', ['tartbitar', 'tavlan', 'miljonar', 'ledtradar']],
+];
+const TIDSLINJE = { id: 'tidslinje', href: '/medlem/party-tidslinje.html', name: 'Tidslinjen', desc: 'Lyssna och placera låten rätt i tiden – först till 8 kort vinner.' };
+function gameIcon(id, emo) {
+  return window.PartyIcons && PartyIcons.has(id) ? `<span class="ico">${PartyIcons.svg(id)}</span>` : `<span class="emo">${emo || '🎮'}</span>`;
+}
+function gameTile(id) {
+  if (id === 'tidslinje') return `<a class="party-tile" href="${TIDSLINJE.href}">${gameIcon(id)}<h3>${TIDSLINJE.name}</h3><p>${esc(TIDSLINJE.desc)}</p></a>`;
+  const g = GAMES[id]; if (!g) return '';
+  return `<button type="button" class="party-tile" data-game="${g.id}">${gameIcon(g.id, g.emo)}<h3>${esc(g.name.replace(/^\S+\s/, ''))}</h3><p>${esc(g.desc)}</p></button>`;
+}
+const grouped = new Set(GROUPS.flatMap(([, ids]) => ids));
+const extra = Object.keys(GAMES).filter(id => !grouped.has(id));   // nya spel som inte har en grupp än
+$('gameTiles').innerHTML = GROUPS.concat(extra.length ? [['Fler spel', extra]] : [])
+  .map(([title, ids]) => { const tiles = ids.map(gameTile).join(''); return tiles ? `<h2 class="party-section"><span>${esc(title)}</span></h2><div class="party-tiles">${tiles}</div>` : ''; })
+  .join('');
 $('plugSections').innerHTML = Object.keys(window.HVGames || {}).map(k => `<section id="g-${k}" hidden>
     <div class="party-top"><button type="button" class="btn-outline" data-quit>✕ Avsluta</button><span class="text-muted">${esc(GAMES[k].name)} · Kod <span class="gcode"></span></span></div>
     <div class="gbody"></div></section>`).join('');

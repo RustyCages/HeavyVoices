@@ -275,6 +275,86 @@ async function requirePartyAccess() {
   const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.game}</svg>`;
   const fillIcons = (rootEl) => (rootEl || document).querySelectorAll('[data-icon]:not([data-icon-done])').forEach(el => { el.innerHTML = svg(el.dataset.icon); el.dataset.iconDone = '1'; });
   root.PartyIcons = { svg, fill: fillIcons, has: (n) => !!ICONS[n] };
+
+  // ---------- Storbild: guide för att visa Party Mode på tv via Apple TV (AirPlay) eller Chromecast ----------
+  // Knappar med data-bigscreen öppnar guiden. Visar iPhone/iPad- eller Android-stegen först beroende på enhet.
+  const BS = (() => {
+    const ua = navigator.userAgent || '';
+    const ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const android = /Android/i.test(ua);
+    const phone = ios || android;
+    let wake = null, wantWake = false, el = null;
+    const STEPS = {
+      apple: { tab: '<b>iPhone / iPad</b> → Apple TV', steps: [
+        'Se till att mobilen och Apple TV:n är på <b>samma wifi</b>.',
+        'Öppna Party Mode i <b>Safari</b> och logga in.',
+        'Dra ner <b>Kontrollcenter</b> från övre högra hörnet.',
+        'Tryck på <b>Skärmdubblering</b> och välj din Apple TV. Ange koden som visas på tv:n första gången.',
+        'Vänd mobilen till <b>liggande läge</b> så fyller sidan tv-rutan. Ljudet följer med till tv:n.',
+      ], end: 'Avsluta: Kontrollcenter → Skärmdubblering → <b>Stoppa dubblering</b>.' },
+      android: { tab: '<b>Android</b> → Chromecast', steps: [
+        'Se till att mobilen och Chromecasten är på <b>samma wifi</b>.',
+        'Dra ner <b>snabbinställningarna</b> och tryck på <b>Casta skärmen</b> (heter ibland Smart View eller Skärmdelning). Eller öppna <b>Google Home</b>-appen, välj Chromecasten och tryck <b>Casta min skärm</b>.',
+        'Godkänn att skärmen delas.',
+        'Öppna Party Mode i <b>Chrome</b> och vänd mobilen till <b>liggande läge</b>.',
+        'Tryck på <b>Helskärm</b> nedan så försvinner adressfältet från tv:n.',
+      ], end: 'Avsluta: dra ner snabbinställningarna och tryck <b>Koppla från</b>.' },
+    };
+    const TIPS = [
+      'Mobilen som visar storbilden är också spelledarens kontroll – spela med på en annan mobil.',
+      'Stäng av <b>automatisk skärmlåsning</b> eller använd knappen <b>Håll skärmen tänd</b> nedan, och slå på <b>Stör ej</b> så att aviseringar inte syns på tv:n.',
+      'Ha gärna laddaren i – dubblering drar mycket batteri.',
+      'Har tv:n en egen webbläsare (t.ex. Samsung eller LG)? Gå till <b>heavyvoices.se</b> på tv:n och logga in – då behövs ingen mobil för storbilden.',
+    ];
+    function html(which) {
+      const tabs = Object.entries(STEPS).map(([k, v]) => `<button type="button" role="tab" data-bs-tab="${k}" aria-selected="${k === which}">${v.tab}</button>`).join('');
+      const s = STEPS[which];
+      const desk = !phone ? `<p class="bs-desk">Vid en dator: i Chrome, öppna menyn <b>⋮ → Casta…</b> och välj Chromecasten. På Mac kan du också dubblera skärmen till Apple TV via <b>Kontrollcenter → Skärmdubblering</b>.</p>` : '';
+      return `<div class="bs-panel" role="dialog" aria-modal="true" aria-labelledby="bsTitle">
+        <button type="button" class="bs-x" data-bs-close aria-label="Stäng">✕</button>
+        <h2 class="party-section" id="bsTitle"><span>Visa på storbild</span></h2>
+        <p class="bs-lead">Ingen dator? Visa Party Mode på tv:n genom att dubblera mobilens skärm.</p>
+        ${desk}
+        <div class="bs-tabs" role="tablist">${tabs}</div>
+        <ol class="bs-steps">${s.steps.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
+        <p class="bs-end">${s.end}</p>
+        <details class="bs-tips"><summary>Tips för en smidig kväll</summary><ul>${TIPS.map(x => `<li>${x}</li>`).join('')}</ul></details>
+        <div class="bs-acts">
+          ${document.fullscreenEnabled ? `<button type="button" class="btn-outline" data-bs-full>⛶ Helskärm</button>` : ''}
+          ${'wakeLock' in navigator ? `<button type="button" class="btn-outline" data-bs-wake aria-pressed="${wantWake}">${wantWake ? '☀️ Skärmen hålls tänd' : '☀️ Håll skärmen tänd'}</button>` : ''}
+          <button type="button" class="btn" data-bs-close>Klar</button>
+        </div></div>`;
+    }
+    async function setWake(on) {
+      wantWake = on;
+      try {
+        if (on && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+        if (!on && wake) { await wake.release(); wake = null; }
+      } catch (e) { wantWake = false; }
+    }
+    document.addEventListener('visibilitychange', () => { if (wantWake && !wake && document.visibilityState === 'visible') setWake(true); });
+    function render(which) { el.innerHTML = html(which); el.dataset.which = which; }
+    function close() { if (el) { el.remove(); el = null; document.removeEventListener('keydown', onKey); } }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    function open() {
+      close();
+      el = document.createElement('div'); el.className = 'bs-modal';
+      render(android ? 'android' : 'apple');
+      el.addEventListener('click', async e => {
+        const t = e.target;
+        if (t === el || t.closest('[data-bs-close]')) return close();
+        const tab = t.closest('[data-bs-tab]'); if (tab) return render(tab.dataset.bsTab);
+        if (t.closest('[data-bs-full]')) { try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); } catch (_) {} return close(); }
+        if (t.closest('[data-bs-wake]')) { await setWake(!wantWake); return render(el.dataset.which); }
+      });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(el);
+      const f = el.querySelector('.bs-tabs [aria-selected="true"]'); if (f) f.focus();
+    }
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-bigscreen]'); if (b) { e.preventDefault(); open(); } });
+    return { open };
+  })();
+  root.PartyBigScreen = BS;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => fillIcons()); else fillIcons();
 
   // knappar på mobilens slutskärm (spel.html, spela.html, tidslinjen.html)

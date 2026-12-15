@@ -154,12 +154,10 @@
 <script src="/js/vendor/qrcode.js"></script>
 <script src="/js/party-quiz-questions.js"></script>
 <script src="/js/party-music.js"></script>
-<script src="/js/pitch-analyze.js"></script>
 <script src="/js/games/bingo.js"></script>
 <script src="/js/games/yatzy.js"></script>
 <script src="/js/games/buzz.js"></script>
 <script src="/js/games/bluff.js"></script>
-<script src="/js/games/hero.js"></script>
 <script src="/js/quiz-sources.js"></script>
 <script src="/js/games/tartbitar.js"></script>
 <script src="/js/games/tavlan.js"></script>
@@ -535,7 +533,6 @@ window.addEventListener('beforeunload', closeRoom);
   const acc = await requirePartyAccess();
   if (!acc) return;
   document.documentElement.classList.remove('gate');
-  if (acc.guest) document.querySelectorAll('[data-game="hero"]').forEach(e => e.remove());   // Rock Hero använder körens repertoar
   PartyMedia.lobbyMusic(true);
 })();
 </script>

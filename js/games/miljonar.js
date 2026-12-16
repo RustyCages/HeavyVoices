@@ -6,6 +6,7 @@
   const LADDER = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
   const SAFE = [4, 9];                       // index (fråga 5 och 10)
   const AUD_MS = 15000;
+  const GS = n => { if (window.GameShow && GameShow.playing) GameShow.sting(n); };   // TV-leksjinglar (js/party-gameshow.js)
   const fmt = n => n.toLocaleString('sv-SE') + ' kr';
   const diffFor = i => i < 5 ? 'easy' : i < 10 ? 'medium' : 'hard';
 
@@ -48,7 +49,7 @@
       seat = cand[Math.floor(Math.random() * cand.length)].pid;
       played.add(seat); rounds++;
       step = 0; life = { fifty: true, aud: true, swap: true }; result = null;
-      go('intro');
+      go('intro'); GS('start'); if (window.GameShow) GameShow.level(0);
       nextT = setTimeout(ask, 3500);
     }
     function takeQ(exceptId) {
@@ -66,21 +67,21 @@
       let all = [q.correct, ...q.wrong.slice(0, 3)];
       all = q.keepOrder ? all.sort((a, b) => (parseFloat(a) - parseFloat(b)) || String(a).localeCompare(b)) : H.shuffle(all);
       opts = all; correctIdx = all.indexOf(q.correct); hidden = []; picked = null; aud = null; audVotes = new Map(); tips = new Map();
-      go('q');
+      go('q'); GS('next'); if (window.GameShow) GameShow.level(step / 14);
     }
     function lockIn(i) {
       if (phase !== 'q' || hidden.includes(i)) return;
-      picked = i; go('lock');
+      picked = i; go('lock'); GS('lock');
       nextT = setTimeout(() => {
         const ok = picked === correctIdx;
         tips.forEach((t, pid) => { if (pid !== seat && t === correctIdx) { const p = H.players.get(pid); if (p) p.score += 100; } });
         if (ok) {
           H.confetti(step >= 9 ? 160 : 70, false);
-          result = { ok: true };
+          result = { ok: true }; GS(step === LADDER.length - 1 ? 'win' : 'correct');
           go('reveal');
           if (step === LADDER.length - 1) { nextT = setTimeout(() => endSeat('win'), 3500); return; }
           nextT = setTimeout(() => { step++; ask(); }, 3500);
-        } else { result = { ok: false }; go('reveal'); nextT = setTimeout(() => endSeat('wrong'), 4500); }
+        } else { result = { ok: false }; GS('wrong'); go('reveal'); nextT = setTimeout(() => endSeat('wrong'), 4500); }
       }, step >= 4 ? 3000 : 1600);   // spänning
     }
     function endSeat(how) {
@@ -101,11 +102,11 @@
       life[k] = false;
       if (k === 'fifty') {
         const wrong = opts.map((_, i) => i).filter(i => i !== correctIdx);
-        hidden = H.shuffle(wrong).slice(0, 2);
+        hidden = H.shuffle(wrong).slice(0, 2); GS('tick');
         H.toast('✂️ 50/50 – två fel svar borta', 2500); render(); H.sendState();
       } else if (k === 'swap') { H.toast('🔄 Ny fråga', 2000); ask(q.id); }
       else if (k === 'aud') {
-        aud = { open: true, res: null }; audVotes = new Map();
+        aud = { open: true, res: null }; audVotes = new Map(); GS('reveal');
         tm = H.timer(AUD_MS, f => { const b = el('mjTimer'); if (b) b.style.transform = `scaleX(${f})`; }, closeAud);
         render(); H.sendState();
         if (!H.online().some(p => p.pid !== seat)) closeAud();
@@ -242,7 +243,7 @@
   })();
 
   G.miljonar = {
-    id: 'miljonar', emo: '💰', name: '💰 Miljonärsstegen', title: 'Miljonärs<span class="hot">stegen</span>', minPlayers: 1, bgMusic: false,
+    id: 'miljonar', emo: '💰', name: '💰 Miljonärsstegen', title: 'Miljonärs<span class="hot">stegen</span>', minPlayers: 1, bgMusic: false, showMusic: 'think',
     desc: 'En i taget i heta stolen: 15 allt svårare frågor upp till miljonen. Livlinor: 50/50, fråga publiken (alla röstar på mobilen) och byt fråga.',
     opts: [
       { key: 'seats', label: 'Antal spelare i heta stolen', values: [[1, '1'], [3, '3'], [5, '5'], [0, 'Alla']], def: 3, help: 'De andra är publik – de kan tippa på varje fråga (+100 poäng) och röstar när livlinan används.' },

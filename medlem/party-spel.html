@@ -154,6 +154,7 @@
 <script src="/js/vendor/qrcode.js"></script>
 <script src="/js/party-quiz-questions.js"></script>
 <script src="/js/party-music.js"></script>
+<script src="/js/party-gameshow.js"></script>
 <script src="/js/games/bingo.js"></script>
 <script src="/js/games/buzz.js"></script>
 <script src="/js/games/bluff.js"></script>
@@ -187,7 +188,11 @@ function show(id) {
   if (['menu', 'setup', 'lobby'].includes(id)) PartyMedia.lobbyMusic(true);
   else if (id.startsWith('g-') && p && p.bgMusic) PartyMedia.lobbyMusic(true);
   else if (id !== 'result') PartyMedia.lobbyMusic(false);
+  // TV-leksmusik (js/party-gameshow.js) i spelen som annars är tysta
+  const style = id === 'draw' || id === 'mime' ? 'light' : id.startsWith('g-') && p && p.showMusic ? p.showMusic : null;
+  if (style) GameShow.bed(style); else GameShow.stopBed();
 }
+const jingle = n => { if (window.GameShow && GameShow.playing) GameShow.sting(n); };
 let game = 'draw', rounds = 1, turnSec = 80, optv = {};
 
 // ---------- meny & inställningar ----------
@@ -357,6 +362,7 @@ function nextTurn() {
   drawer = nextPlayer();
   if (!drawer) { finish(); return; }
   correct = new Set(); revealed = []; strokes = []; word = '';
+  setTimeout(() => jingle('start'), 150);
   if (game === 'draw') {
     show('draw'); clearCanvas();
     phase = 'choose'; choices = pickWords(window.DRAW_WORDS, 3);
@@ -376,6 +382,7 @@ function nextTurn() {
 function finish() {
   { const p = plug(); if (p && p.host.stop) p.host.stop(); }
   phase = 'end'; cancelAnimationFrame(timerRaf);
+  jingle('win');
   const ranked = [...players.values()].sort((a, b) => b.score - a.score);
   const top = ranked.filter(p => p.score === ranked[0].score && p.score > 0);
   $('winner').textContent = top.length ? `🏆 ${top.map(p => p.name).join(' & ')} vinner!` : 'Tack för att ni spelade!';
@@ -445,7 +452,7 @@ function onGuess(m) {
     const d = players.get(drawer); if (d) d.score += 25;
     addFeed(`<span class="ok">✅ <b>${esc(p.name)}</b> gissade rätt! +${pts}</span>`);
     rt.send({ type: 'broadcast', event: 'feedback', payload: { pid: m.pid, kind: 'ok', pts } });
-    PartyFX.confetti(60, false);
+    PartyFX.confetti(60, false); jingle('correct');
     renderBoards(); sendState();
     const guessers = online().filter(x => x.pid !== drawer);
     if (guessers.every(x => correct.has(x.pid))) setTimeout(endTurn, 900);
@@ -469,7 +476,7 @@ function addFeed(html) { const f = $('feed'); f.insertAdjacentHTML('afterbegin',
 function endTurn() {
   if (!(phase === 'draw' || phase === 'choose' || phase === 'mime')) return;
   cancelAnimationFrame(timerRaf);
-  phase = 'reveal';
+  phase = 'reveal'; jingle('timeup');
   if (game === 'draw') {
     overlay(`<div><p>Ordet var</p><div class="big">${esc(word || '–')}</div><p>${correct.size} av ${online().filter(x => x.pid !== drawer).length} gissade rätt</p></div>`);
     $('hint').textContent = (word || '').toUpperCase();
@@ -496,7 +503,7 @@ function award(pid) {
   if (phase !== 'mime') return;
   const p = players.get(pid), d = players.get(drawer);
   if (p) p.score += 100; if (d) d.score += 50;
-  PartyFX.confetti(70, false);
+  PartyFX.confetti(70, false); jingle('correct');
   toast(`✅ ${pname(pid)} gissade "${word}"!`, 2500);
   // nytt ord till samma mimare så länge tiden räcker
   word = pickWords(window.MIME_WORDS, 1)[0]; usedWords.add(word);

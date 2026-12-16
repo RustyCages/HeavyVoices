@@ -6,6 +6,7 @@
 (function () {
   const G = (window.HVGames = window.HVGames || {});
   const PTS = [10, 8, 6, 4, 2];
+  const GS = n => { if (window.GameShow && GameShow.playing) GameShow.sting(n); };   // TV-leksjinglar (js/party-gameshow.js)
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtPop = n => n >= 1e6 ? `${(n / 1e6).toLocaleString('sv-SE', { maximumFractionDigits: 1 })} miljoner` : `${Math.round(n / 1000) * 1000 > 0 ? (Math.round(n / 1000)).toLocaleString('sv-SE') + ' 000' : n}`;
 
@@ -109,27 +110,27 @@
     }
     function go(p) { phase = p; sid++; render(); H.sendState(); }
     function clear() { clearTimeout(nextT); if (tm) tm.stop(); tm = null; }
-    function stopClip() { if (audio) { audio.pause(); audio.removeAttribute('src'); audio = null; } }
+    function stopClip() { if (audio) { audio.pause(); audio.removeAttribute('src'); audio = null; } if (window.GameShow) GameShow.duck(false); }
     function next() {
       clear(); stopClip();
       di++;
       if (di >= dests.length) { H.finish(); return; }
       dest = dests[di]; level = 0; locks = new Map(); verdict = new Map();
-      go('intro');
+      go('intro'); GS('whistle');
       nextT = setTimeout(() => showLevel(0), 3500);
     }
     function showLevel(l) {
       clear();
       level = l;
-      if (l === PTS.length - 1 && dest.clip && o.clip !== false) { stopClip(); audio = new Audio(dest.clip); audio.volume = 0.8; audio.play().catch(() => {}); }
+      if (l === PTS.length - 1 && dest.clip && o.clip !== false) { stopClip(); audio = new Audio(dest.clip); audio.volume = 0.8; audio.play().catch(() => {}); if (window.GameShow) GameShow.duck(true); }
       tm = H.timer((o.time || 25) * 1000, f => { const b = el('ldTimer'); if (b) b.style.transform = `scaleX(${f})`; }, () => { if (level < PTS.length - 1) showLevel(level + 1); else reveal(); });
-      go('clue');
+      go('clue'); GS('next');
     }
     function allLocked() { const on = H.online(); return on.length && on.every(p => locks.has(p.pid)); }
     function onAct(m) {
       if (stopped || m.t !== 'lock' || phase !== 'clue' || locks.has(m.pid) || !H.players.has(m.pid)) return;
       const g = String(m.g || '').trim().slice(0, 60); if (!g) return;
-      locks.set(m.pid, { g, lvl: level });
+      locks.set(m.pid, { g, lvl: level }); GS('tick');
       H.msg({ k: 'locked', pid: m.pid, pts: PTS[level] });
       render(); H.sendState();
       if (allLocked()) { H.toast('Alla har låst sina svar!', 2000); clear(); nextT = setTimeout(reveal, 1200); }
@@ -139,8 +140,10 @@
       locks.forEach((l, pid) => verdict.set(pid, window.QuizSources.answerMatch(l.g, [dest.answer, ...(dest.alts || [])])));
       score(+1);
       go('reveal');
-      if ([...verdict.values()].some(Boolean)) H.confetti(80, false);
-      if (dest.clip && !audio && o.clip !== false) { audio = new Audio(dest.clip); audio.play().catch(() => {}); }
+      const anyOk = [...verdict.values()].some(Boolean);
+      if (anyOk) H.confetti(80, false);
+      GS(anyOk ? 'correct' : 'reveal');
+      if (dest.clip && !audio && o.clip !== false) { audio = new Audio(dest.clip); audio.play().catch(() => {}); if (window.GameShow) GameShow.duck(true); }
     }
     function score(sign) { verdict.forEach((ok, pid) => { if (ok) { const p = H.players.get(pid); if (p) p.score += sign * PTS[locks.get(pid).lvl]; } }); }
     function toggle(pid) {
@@ -217,7 +220,7 @@
   })();
 
   G.ledtradar = {
-    id: 'ledtradar', emo: '🚂', name: '🚂 Ledtrådarna', title: 'Led<span class="hot">trådarna</span>', minPlayers: 1, bgMusic: false,
+    id: 'ledtradar', emo: '🚂', name: '🚂 Ledtrådarna', title: 'Led<span class="hot">trådarna</span>', minPlayers: 1, bgMusic: false, showMusic: 'travel',
     desc: 'Fem ledtrådar värda 10, 8, 6, 4 och 2 poäng. Skriv din gissning på mobilen och lås den när du tror att du vet – ju tidigare, desto fler poäng.',
     opts: [
       { key: 'kind', label: 'Vad gissar vi?', values: [['stad', '🌍 Huvudstäder'], ['artist', '🎸 Artister & band']], def: 'stad', help: 'Huvudstäder: ledtrådar från Wikidata. Artister: klassisk rock, hårdrock, metal och punk – sista ledtråden spelar största hitten.' },

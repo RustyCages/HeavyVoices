@@ -7,6 +7,7 @@
   const VALUES = [100, 200, 300, 400, 500];
   const DIFF = { 100: 'easy', 200: 'easy', 300: 'medium', 400: 'hard', 500: 'hard' };
   const BUZZ_MS = 15000, ANSWER_MS = 12000, READ_MS = 2500;
+  const GS = n => { if (window.GameShow && GameShow.playing) GameShow.sting(n); };   // TV-leksjinglar (js/party-gameshow.js)
 
   const host = (() => {
     let H, o, pool = null, poolKey = '', cats = [], tiles = [], chooser = null, phase = 'load', sid = 0;
@@ -44,6 +45,7 @@
       }));
       const on = H.order.filter(pid => (H.players.get(pid) || {}).on);
       chooser = on[Math.floor(Math.random() * on.length)] || null;
+      GS('start');
       go('pick');
     }
     function go(p) { phase = p; sid++; render(); H.sendState(); }
@@ -58,7 +60,7 @@
         all = q.keepOrder ? all.sort((a, b) => (parseFloat(a) - parseFloat(b)) || String(a).localeCompare(b)) : H.shuffle(all);
         opts = all; correctIdx = all.indexOf(q.correct);
       } else { opts = null; correctIdx = -1; }
-      go('read');
+      go('read'); GS('next');
       nextT = setTimeout(openBuzz, READ_MS);
     }
     function openBuzz() {
@@ -73,7 +75,7 @@
       if (m.t === 'pick' && m.pid === chooser) pick(+m.i);
       else if (m.t === 'buzz' && phase === 'buzz' && !locked.has(m.pid) && H.players.has(m.pid)) {
         if (tm) tm.stop(); buzzer = m.pid;
-        H.msg({ k: 'buzz', pid: m.pid });
+        H.msg({ k: 'buzz', pid: m.pid }); GS('buzz');
         if (opts) tm = H.timer(ANSWER_MS, f => { const b = el('jtTimer'); if (b) b.style.transform = `scaleX(${f})`; }, () => judge(false));
         else tm = null;
         showAns = false;
@@ -87,18 +89,18 @@
       if (ok) {
         if (p) p.score += v;
         chooser = buzzer; result = { ok: true, pid: buzzer, v };
-        H.msg({ k: 'res', pid: buzzer, ok: true, v }); H.confetti(80, false);
+        H.msg({ k: 'res', pid: buzzer, ok: true, v }); H.confetti(80, false); GS('correct');
         go('reveal'); nextT = setTimeout(next, 4500);
       } else {
         if (p) p.score -= v;
         locked.add(buzzer);
         H.msg({ k: 'res', pid: buzzer, ok: false, v });
-        H.toast(`❌ ${H.pname(buzzer)} – fel (−${v})`, 2500);
+        H.toast(`❌ ${H.pname(buzzer)} – fel (−${v})`, 2500); GS('wrong');
         if (H.online().every(x => locked.has(x.pid))) { result = { ok: false }; go('reveal'); nextT = setTimeout(next, 5000); return; }
         openBuzz();
       }
     }
-    function reveal() { clear(); result = result || { ok: false, none: !locked.size }; go('reveal'); nextT = setTimeout(next, 5000); }
+    function reveal() { clear(); result = result || { ok: false, none: !locked.size }; GS('timeup'); go('reveal'); nextT = setTimeout(next, 5000); }
     function next() {
       clear(); cur = null; result = null;
       if (!left().length) { H.finish(); return; }
@@ -208,7 +210,7 @@
   })();
 
   G.tavlan = {
-    id: 'tavlan', emo: '🟦', name: '🟦 Frågetavlan', title: 'Fråge<span class="hot">tavlan</span>', minPlayers: 2, bgMusic: false,
+    id: 'tavlan', emo: '🟦', name: '🟦 Frågetavlan', title: 'Fråge<span class="hot">tavlan</span>', minPlayers: 2, bgMusic: false, showMusic: 'think',
     desc: 'Jeopardy-tavla på storbilden! Välj kategori och poäng, alla trycker in på mobilen – snabbast svarar. Fel svar kostar poäng.',
     opts: [
       { key: 'theme', label: 'Tema', values: [['allm', '🧠 Allmänbildning'], ['musik', '🤘 Musik']], def: 'allm', help: 'Allmänbildning: 6 kategorier. Musik: Klassisk rock, Hårdrock, Metal och Punk.' },

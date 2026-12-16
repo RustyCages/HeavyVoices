@@ -335,7 +335,7 @@ function showContinue() {
 
 document.getElementById('logoutBtn').addEventListener('click', signOut);
 
-// ---------- Party Mode: ingen menyknapp – 10 tryck på rollskylten (admin alltid, medlemmar när admin öppnat) ----------
+// ---------- Party Mode: ingen menyknapp – 6 tryck på rollskylten (admin alltid, medlemmar när admin öppnat) ----------
 let partyAllowed = false;
 async function showParty(member) {
   if (isSongEditor(member)) { partyAllowed = true; return; }
@@ -454,7 +454,7 @@ async function loadCheckin(member) {
   document.getElementById('checkinCard').hidden = false;
 }
 
-// Dold ingång till Party Mode: tryck 10 gånger på rollskylten (högst 2 s mellan trycken)
+// Dold ingång till Party Mode: tryck 6 gånger på rollskylten (högst 2 s mellan trycken)
 (function () {
   const b = document.getElementById('roleBadge'); if (!b) return;
   let n = 0, t = null;
@@ -463,8 +463,8 @@ async function loadCheckin(member) {
     if (!partyAllowed) return;   // Party Mode är stängt för medlemmar
     clearTimeout(t); t = setTimeout(() => { n = 0; }, 2000);
     n++;
-    if (n >= 6) { b.style.transform = `scale(${1 + (n - 5) * 0.06})`; setTimeout(() => { b.style.transform = ''; }, 120); }
-    if (n >= 10) { n = 0; location.href = '/medlem/party.html'; }
+    if (n >= 3) { b.style.transform = `scale(${1 + (n - 2) * 0.06})`; setTimeout(() => { b.style.transform = ''; }, 120); }
+    if (n >= 6) { n = 0; location.href = '/medlem/party.html'; }
   });
 })();
 </script>

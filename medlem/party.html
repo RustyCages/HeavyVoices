@@ -496,7 +496,7 @@ function renderAdminPanel() {
     <div class="fw-admin" id="fwAdmin"></div>`;
   initGuestAdmin();
   const t = document.getElementById('visToggle'), txt = document.getElementById('visTxt');
-  const show = () => { t.checked = access.enabled; txt.textContent = access.enabled ? 'Medlemmarna kan öppna Party Mode genom att trycka 10 gånger på sin rollskylt (MEDLEM).' : 'Dold – bara admin kommer åt sidan.'; };
+  const show = () => { t.checked = access.enabled; txt.textContent = access.enabled ? 'Medlemmarna kan öppna Party Mode genom att trycka 6 gånger på sin rollskylt (MEDLEM).' : 'Dold – bara admin kommer åt sidan.'; };
   show();
   t.addEventListener('change', async () => {
     const want = t.checked;
@@ -517,7 +517,7 @@ async function initGuestAdmin() {
   const url = () => location.origin + '/party/?kod=' + encodeURIComponent(st.code);
   const draw = () => {
     t.checked = st.enabled; box.hidden = !st.enabled; inp.value = st.code;
-    txt.textContent = st.enabled ? 'Gäster kommer åt Rockquiz, Mobilspel, Rock-TV och Radio (inte repertoaren) med koden eller länken. De når den genom att trycka 10 gånger på loggan på första sidan.' : 'Stängd – gäster kommer inte in.';
+    txt.textContent = st.enabled ? 'Gäster kommer åt Rockquiz, Mobilspel, Rock-TV och Radio (inte repertoaren) med koden eller länken. De når den genom att trycka 6 gånger på loggan på första sidan.' : 'Stängd – gäster kommer inte in.';
     link.textContent = st.enabled && st.code ? 'Länk: ' + url() : '';
   };
   const rand = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = crypto.getRandomValues(new Uint32Array(6)); return [...r].map(x => A[x % A.length]).join(''); };

@@ -253,7 +253,7 @@ async function initKillswitch(member) {
   });
 }
 
-// Dold ingång till Party Mode: tryck 10 gånger på rollskylten (högst 2 s mellan trycken)
+// Dold ingång till Party Mode: tryck 6 gånger på rollskylten (högst 2 s mellan trycken)
 (function () {
   const b = document.getElementById('roleBadge'); if (!b) return;
   let n = 0, t = null;
@@ -261,8 +261,8 @@ async function initKillswitch(member) {
   b.addEventListener('click', () => {
     clearTimeout(t); t = setTimeout(() => { n = 0; }, 2000);
     n++;
-    if (n >= 6) { b.style.transform = `scale(${1 + (n - 5) * 0.06})`; setTimeout(() => { b.style.transform = ''; }, 120); }
-    if (n >= 10) { n = 0; location.href = '/medlem/party.html'; }
+    if (n >= 3) { b.style.transform = `scale(${1 + (n - 2) * 0.06})`; setTimeout(() => { b.style.transform = ''; }, 120); }
+    if (n >= 6) { n = 0; location.href = '/medlem/party.html'; }
   });
 })();
 </script>

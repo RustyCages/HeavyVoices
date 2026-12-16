@@ -278,13 +278,13 @@
       });
     }
 
-    // Dold ingång: tryck 10 gånger på loggan (högst 2 s mellan trycken) öppnar Party Mode för gäster
+    // Dold ingång: tryck 6 gånger på loggan (högst 2 s mellan trycken) öppnar Party Mode för gäster
     (function () {
       let n = 0, t = 0;
       logoWrap.addEventListener('click', () => {
         const now = Date.now();
         n = (now - t > 2000) ? 1 : n + 1; t = now;
-        if (n >= 10) { n = 0; window.location.href = '/party/'; }
+        if (n >= 6) { n = 0; window.location.href = '/party/'; }
       });
     })();
 

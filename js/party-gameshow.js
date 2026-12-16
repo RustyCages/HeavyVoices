@@ -1,7 +1,8 @@
 // Party Mode – TV-leksmusik: bakgrundsmusik och jinglar i klassisk frågesport-/TV-lek-stil.
 // Allt syntetiseras i webbläsaren (Web Audio) – egna melodier, inga ljudfiler och inga upphovsrättsskyddade teman.
 //
-//  GameShow.bed('think' | 'light' | 'travel')  bakgrundsmusik i loop (byter mjukt om en annan spelas)
+//  GameShow.bed('think' | 'light' | 'travel')  bakgrundsmusik i loop (byter mjukt om en annan spelas).
+//    Har admin laddat upp riktig musik för stilen (Party → 🎵 TV-leksmusik) spelas den i stället för syntmusiken.
 //  GameShow.level(0…1)                          spänning: tätare puls och ljusare klang (t.ex. högre upp på miljonstegen)
 //  GameShow.duck(true/false)                    sänk musiken medan ett låtklipp spelas
 //  GameShow.stopBed()                           tona ut
@@ -102,6 +103,52 @@
   };
   Object.values(BEDS).forEach(B => { B.spb = 60 / B.bpm; B.step = B.spb / 4; });   // sekunder per taktslag / per 16-del
 
+  // ---------- uppladdad musik (Party → 🎵 TV-leksmusik, Storage heavy-voices-stems/party/gameshow-<stil>/) ----------
+  // Finns det filer för stilen spelas en av dem (slumpvis) i stället för syntmusiken.
+  const DIRS = { think: 'party/gameshow-think', light: 'party/gameshow-light', travel: 'party/gameshow-travel' };
+  const files = {}; let filesP = null;
+  function loadFiles() {
+    if (filesP) return filesP;
+    filesP = (async () => {
+      const sb = root.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
+      if (!sb) return;
+      try {
+        const { data: { session } } = await sb.auth.getSession(); if (!session) return;
+        await Promise.all(Object.keys(DIRS).map(async k => {
+          const { data, error } = await sb.storage.from('heavy-voices-stems').list(DIRS[k], { limit: 50 });
+          if (error) return;
+          const paths = (data || []).filter(f => f.id && /\.(mp3|m4a|aac|ogg|wav|webm)$/i.test(f.name) && Number((f.metadata && f.metadata.size) || 0) > 0).map(f => DIRS[k] + '/' + f.name);
+          if (!paths.length) return;
+          const { data: signed } = await sb.storage.from('heavy-voices-stems').createSignedUrls(paths, 3600 * 6);
+          files[k] = (signed || []).map(x => x.signedUrl).filter(Boolean);
+        }));
+      } catch (e) {}
+    })();
+    return filesP;
+  }
+  let track = null;            // { el, src, gain } när uppladdad musik spelas
+  function playFile(url) {
+    const el = new Audio(); el.crossOrigin = 'anonymous'; el.loop = true; el.src = url; el.preload = 'auto';
+    // genom Web Audio, så att volym/ducking fungerar även på iPhone
+    const src = ctx.createMediaElementSource(el), g = ctx.createGain();
+    g.gain.value = 0; src.connect(g); g.connect(bedBus);
+    bedBus.gain.cancelScheduledValues(ctx.currentTime); bedBus.gain.setValueAtTime(1, ctx.currentTime);
+    const t = { el, src, gain: g };
+    el.play().then(() => g.gain.setTargetAtTime(ducked ? 0.15 : 0.7, ctx.currentTime, 0.5)).catch(() => {
+      const h = () => { root.removeEventListener('pointerdown', h, true); if (track === t) el.play().then(() => g.gain.setTargetAtTime(ducked ? 0.15 : 0.7, ctx.currentTime, 0.5)).catch(() => {}); };
+      root.addEventListener('pointerdown', h, true);
+    });
+    return t;
+  }
+  function stopTrack(ms) {
+    if (!track) return;
+    const t = track; track = null;
+    t.gain.gain.cancelScheduledValues(ctx.currentTime);
+    t.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, ms / 4000);
+    setTimeout(() => { try { t.el.pause(); t.el.removeAttribute('src'); t.el.load(); t.src.disconnect(); t.gain.disconnect(); } catch (e) {} }, ms + 300);
+  }
+  loadFiles();
+
   let cur = null, timer = null, nextT = 0, stepN = 0, lvl = 0, ducked = false, bedVol = 0.55, bedGain = null;
   function schedule() {
     if (!cur || !ctx) return;
@@ -112,18 +159,27 @@
       nextT += B.step; stepN++;
     }
   }
-  function bed(style) {
+  let wantStyle = null;
+  async function bed(style) {
     if (!BEDS[style] || !audio()) return;
-    if (cur === style && timer) return;
-    stopBed(400);
-    cur = style; stepN = 0; nextT = ctx.currentTime + 0.12;
+    if (cur === style && (timer || track)) return;
+    wantStyle = style;
+    await loadFiles();
+    if (wantStyle !== style) return;            // hann bytas/stoppas medan filerna hämtades
+    stopBed(400, true);
+    cur = style;
+    const list = files[style] || [];
+    if (list.length) { track = playFile(list[Math.floor(Math.random() * list.length)]); return; }
+    stepN = 0; nextT = ctx.currentTime + 0.12;
     bedGain = ctx.createGain(); bedGain.gain.value = 0; bedGain.connect(bedBus);
     bedBus.gain.cancelScheduledValues(ctx.currentTime);
     bedBus.gain.setValueAtTime(1, ctx.currentTime);
     bedGain.gain.setTargetAtTime(ducked ? 0.12 : bedVol, ctx.currentTime, 0.4);
     timer = setInterval(schedule, 60); schedule();
   }
-  function stopBed(ms = 1200) {
+  function stopBed(ms = 1200, internal) {
+    if (!internal) wantStyle = null;
+    if (ctx) stopTrack(ms);
     if (!ctx || !bedGain) { cur = null; return; }
     const g = bedGain; bedGain = null;
     clearInterval(timer); timer = null; cur = null;
@@ -134,6 +190,7 @@
   function duck(on) {
     ducked = !!on;
     if (ctx && bedGain) bedGain.gain.setTargetAtTime(on ? 0.12 : bedVol, ctx.currentTime, 0.25);
+    if (ctx && track) track.gain.gain.setTargetAtTime(on ? 0.15 : 0.7, ctx.currentTime, 0.25);
   }
   function level(v) { lvl = Math.max(0, Math.min(1, +v || 0)); }
 

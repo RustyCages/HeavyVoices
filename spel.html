@@ -103,8 +103,7 @@ function joinForm(msg) {
       <input id="nm" maxlength="24" placeholder="Ditt namn" value="${esc(name)}" autocomplete="nickname" aria-label="Ditt namn">
       <button type="submit">🎉 Gå med</button>
       ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
-    </form>
-    <p style="margin-top:1.4rem"><a href="/medlem/" style="color:var(--text-muted)">&larr; Till medlemssidan</a></p></div>`);
+    </form></div>`);
   $('jf').addEventListener('submit', e => {
     e.preventDefault();
     const c = $('code').value.replace(/\D/g, ''), n = $('nm').value.trim();

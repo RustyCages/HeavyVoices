@@ -138,6 +138,13 @@
     </div>
     <h1 class="party-title">Party <span class="hot">Mode</span></h1>
     <p class="party-sub">Ställ fram micken, dra upp volymen – välj vad ni vill göra.</p>
+    <form class="join-box" id="joinBox" autocomplete="off">
+      <div class="jb-text"><b>📱 Delta i ett spel</b><span>Har någon redan startat ett mobilspel? Skriv koden som visas under QR-koden.</span></div>
+      <div class="jb-row">
+        <input id="joinInput" inputmode="numeric" pattern="[0-9 ]*" placeholder="Kod" aria-label="Spelkod">
+        <button type="submit">Gå med ▶</button>
+      </div>
+    </form>
 
     <h2 class="party-section"><span>Välj läge</span></h2>
     <div class="party-tiles">
@@ -471,6 +478,18 @@ function renderSound() { soundBtn.textContent = PartyFX.sound ? '🔊 Ljud' : '�
 try { PartyFX.setSound(localStorage.getItem('hv-party-sound') !== '0'); } catch (e) {}
 renderSound();
 soundBtn.addEventListener('click', () => { PartyFX.setSound(!PartyFX.sound); try { localStorage.setItem('hv-party-sound', PartyFX.sound ? '1' : '0'); } catch (e) {} renderSound(); if (fwVid) fwVid.muted = !PartyFX.sound; if (fwAud) fwAud.muted = !PartyFX.sound; if (!PartyFX.sound) stopIntroMusic(); });
+
+// ---------- delta i ett mobilspel med bara koden ----------
+(function () {
+  const box = document.getElementById('joinBox'), inp = document.getElementById('joinInput');
+  box.addEventListener('submit', e => {
+    e.preventDefault();
+    const c = inp.value.replace(/\D/g, '');
+    if (c.length !== 4) { box.classList.remove('err'); void box.offsetWidth; box.classList.add('err'); inp.focus(); return; }
+    location.href = '/spel.html?kod=' + c;
+  });
+  inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); box.classList.remove('err'); });
+})();
 
 // ---------- vyer (hash) ----------
 function route() {

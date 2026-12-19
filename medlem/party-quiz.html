@@ -104,6 +104,16 @@
   <section id="setup">
     <div class="party-top"><a href="/medlem/party.html" class="back-btn">&larr; Party</a><button type="button" class="btn-outline bs-btn" data-bigscreen>📺 Storbild</button></div>
     <h1 class="party-title">Rock<span class="hot">quiz</span></h1>
+    <details class="join-fold" id="joinFold">
+      <summary>📱 Delta i ett quiz<span class="jf-arrow" aria-hidden="true">▾</span></summary>
+      <form class="join-box" id="joinBox" autocomplete="off">
+        <div class="jb-text"><span>Har någon redan startat ett quiz? Skriv koden som visas under QR-koden.</span></div>
+        <div class="jb-row">
+          <input id="joinInput" inputmode="numeric" pattern="[0-9 ]*" placeholder="Kod" aria-label="Spelkod">
+          <button type="submit">Gå med ▶</button>
+        </div>
+      </form>
+    </details>
     <p class="party-sub game-about">Rockfrågor, gissa låten och fortsätt raden – välj en eller flera omgångar. Frågorna visas på storbilden och alla svarar på sin mobil: ju snabbare rätt svar, desto fler poäng. Utan mobiler svarar lagen högt och frågeledaren räknar poängen.</p>
     <div class="q-setup">
       <div class="q-box">
@@ -716,6 +726,18 @@ function mobileFinish() {
   PartyMedia.celebrate();
   sendState();
 }
+// Delta i ett quiz som någon annan har startat (utfällbar ruta överst)
+(function () {
+  const fold = document.getElementById('joinFold'), box = document.getElementById('joinBox'), inp = document.getElementById('joinInput');
+  fold.addEventListener('toggle', () => { if (fold.open) inp.focus(); });
+  box.addEventListener('submit', e => {
+    e.preventDefault();
+    const c = inp.value.replace(/\D/g, '');
+    if (c.length !== 4) { box.classList.remove('err'); void box.offsetWidth; box.classList.add('err'); inp.focus(); return; }
+    location.href = '/spela.html?kod=' + c;
+  });
+  inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); box.classList.remove('err'); });
+})();
 document.getElementById('goBtn').addEventListener('click', () => { PartyFX.unlockAudio(); show('play'); showQuestion(); });
 document.getElementById('lobbyCancel').addEventListener('click', () => { closeRoom(); show('setup'); });
 window.addEventListener('beforeunload', closeRoom);

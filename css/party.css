@@ -239,3 +239,12 @@ body.party-page::after { right: 8vw; animation: party-sweep 11s ease-in-out infi
 .rules b { font-family: 'Roboto Condensed', sans-serif; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
 .rules p { margin: 0.3rem 0 0; font-size: 1.15rem; line-height: 1.5; color: #e5e7eb; max-width: none; }
 .center .rules, #app .rules { margin: 1rem 0 0.4rem; max-width: 26rem; } .center .rules p, #app .rules p, .rules p { color: #e5e7eb; } .center .rules p, #app .rules p { font-size: 1rem; }
+
+/* utfällbar Delta-ruta (Rockquiz) */
+.join-fold { margin: 0.4rem 0 1.1rem; border-radius: 1rem; background: linear-gradient(135deg, rgba(229,169,104,0.22), rgba(255,61,90,0.14)); border: 2px solid var(--accent); }
+.join-fold summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1.2rem; min-height: 2.9rem; cursor: pointer; font-weight: 700; font-size: 1.2rem; list-style: none; border-radius: 0.9rem; }
+.join-fold summary::-webkit-details-marker { display: none; }
+.join-fold summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.join-fold .jf-arrow { color: var(--accent); font-size: 1.5rem; line-height: 1; transition: transform 0.2s; }
+.join-fold[open] .jf-arrow { transform: rotate(180deg); }
+.join-fold .join-box { margin: 0; padding: 0 1.2rem 1rem; background: none; border: 0; }

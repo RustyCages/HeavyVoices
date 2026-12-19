@@ -15,6 +15,10 @@
     konst: { id: 'konst', name: 'Konst & litteratur', emo: '🎨', color: '#a855f7', tta: ['arts_and_literature'], otdb: [25, 10] },
     vet:   { id: 'vet',   name: 'Vetenskap & natur',  emo: '🔬', color: '#22c55e', tta: ['science'],             otdb: [17, 18, 19, 27] },
     sport: { id: 'sport', name: 'Sport & fritid',     emo: '⚽', color: '#f97316', tta: ['sport_and_leisure'],   otdb: [21] },
+    // Valbara som sjätte kategori i Tårtbitarna. bank: false = finns inte i egna frågebanken (databasen tillåter bara de andra)
+    mat:   { id: 'mat',   name: 'Mat & dryck',        emo: '🍔', color: '#f97316', tta: ['food_and_drink'],      otdb: [], bank: false },
+    mus:   { id: 'mus',   name: 'Musik',              emo: '🎵', color: '#ef4444', tta: ['music'],               otdb: [12], bank: false },
+    samh:  { id: 'samh',  name: 'Samhälle & kultur',  emo: '👥', color: '#f97316', tta: ['society_and_culture'], otdb: [], bank: false },
     rock:  { id: 'rock',  name: 'Rock',               emo: '🤘', color: '#ef4444', tta: [],                      otdb: [] },
     kor:   { id: 'kor',   name: 'Heavy Voices',       emo: '🎤', color: '#E5A968', tta: [],                      otdb: [] },
     // Musiktemat: frågor genereras ur artistlistorna (iTunes) + musikfrågor från databaserna som nämner en artist i genren
@@ -274,6 +278,13 @@
   }
 
   // ---------- översättning ----------
+  // Musik: låt- och artistnamn i svaren ska inte översättas, men det ska instrument, länder, genrer m.m.
+  const MUS_WORDS = /\b(instruments?|countr(y|ies)|nationality|genre|language|city|animal|colou?r|family|term|dance|profession|month|day)\b/i;
+  // Frågor om sångtexter går inte att översätta. "Låt" by Artist → "Låt" – Artist, så att svaret känns igen som namn.
+  function tidyMusic(list) {
+    const by = a => a.replace(/(["'”’])\s+by\s+/i, '$1 – ');
+    return list.filter(x => !/\blyrics?\b/i.test(x.q)).map(x => Object.assign(x, { correct: by(x.correct), wrong: x.wrong.map(by) }));
+  }
   let lastNote = '';
   async function translate(list, opts = {}) {
     const en = list.filter(x => x.lang === 'en');
@@ -284,7 +295,7 @@
       try {
         const { data, error } = await withTimeout(sb().functions.invoke('translate-quiz', {
           headers: (typeof PartyGuest !== 'undefined' ? PartyGuest.headers() : {}),
-          body: { items: chunk.map(x => ({ q: x.q, correct: x.correct, wrong: x.wrong, cat: x.cat, src: x.src, keepAnswers: x.cat === 'rock' || !!(CATS[x.cat] && CATS[x.cat].music) })) } }), 30000);
+          body: { items: chunk.map(x => ({ q: x.q, correct: x.correct, wrong: x.wrong, cat: x.cat, src: x.src, keepAnswers: x.cat === 'rock' || !!(CATS[x.cat] && CATS[x.cat].music) || (x.cat === 'mus' && !MUS_WORDS.test(x.q)) })) } }), 30000);
         if (error) throw error;
         if (data && data.error) lastNote = data.code === 'no_key' ? 'DeepL-nyckeln saknas – frågorna visas på engelska' : data.error;
         (data && data.items || []).forEach((r, k) => { if (r) out.set(chunk[k], r); });
@@ -334,6 +345,7 @@
       pending++; status();
       return p.then(async list => {
         if (stopped) return;
+        if (cats.includes('mus')) list = [...list.filter(x => x.cat !== 'mus'), ...tidyMusic(list.filter(x => x.cat === 'mus'))];
         if (lang === 'sv' && list.some(x => x.lang === 'en')) {
           add(list.filter(x => x.lang !== 'en'));
           list = await translate(list.filter(x => x.lang === 'en'));

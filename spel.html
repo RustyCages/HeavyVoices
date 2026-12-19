@@ -123,7 +123,7 @@ function connect() {
   ch.on('broadcast', { event: 'feedback' }, ({ payload }) => onFeedback(payload || {}));
   ch.on('broadcast', { event: 'msg' }, ({ payload }) => { const P = curPlug(); if (P && P.player.onMsg && payload) P.player.onMsg(payload, api); });
   ch.on('broadcast', { event: 'stroke' }, ({ payload }) => { if (viewer && payload && payload.s) { viewer.strokes.push(payload.s); viewer.draw(payload.s); } });
-  ch.on('broadcast', { event: 'canvas' }, ({ payload }) => { if (viewer && payload) { if (payload.op === 'clear') viewer.strokes = []; else viewer.strokes.pop(); viewer.redraw(); } });
+  ch.on('broadcast', { event: 'canvas' }, ({ payload }) => { if (viewer && payload) { if (payload.op === 'clear') viewer.strokes = []; else { const l = viewer.strokes[viewer.strokes.length - 1]; if (l) viewer.strokes = viewer.strokes.filter(q => q.id !== l.id); } viewer.redraw(); } });
   ch.subscribe(async status => {
     if (status === 'SUBSCRIBED') {
       await ch.track({ name });

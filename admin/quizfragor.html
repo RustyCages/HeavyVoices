@@ -93,7 +93,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 2500); }
-const CATS = Object.values(QuizSources.CATS);
+const CATS = Object.values(QuizSources.CATS).filter(c => c.bank !== false);
 const catTag = id => { const c = QuizSources.CATS[id]; return c ? `<span class="cat" style="background:${c.color}">${c.emo} ${esc(c.name)}</span>` : `<span class="cat" style="background:#9ca3af">${esc(id || '?')}</span>`; };
 // översättningarnas kategorier kommer från källan (t.ex. "geography") – visa dem som våra
 const SRC_CAT = { geography: 'geo', film_and_tv: 'film', history: 'hist', arts_and_literature: 'konst', science: 'vet', sport_and_leisure: 'sport', rock: 'rock' };

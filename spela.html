@@ -122,7 +122,7 @@ function onState(s) {
   const prev = last; last = s; renderMe();
   if (s.phase === 'lobby') {
     myAns = {}; deadline = {}; endShown = false;
-    render(`<div class="big">🤘</div><h1>Du är med!</h1><p>Hej ${esc(name)} – vänta tills frågeledaren startar.</p><span class="pill">👥 ${s.players} spelare</span><p><a href="#" id="rename">Byt namn</a></p>`);
+    render(`<div class="big">🤘</div><h1>Du är med!</h1><p>Hej ${esc(name)} – vänta tills frågeledaren startar.</p><span class="pill">👥 ${s.players} spelare</span><div class="rules"><b>📖 Så går det till</b><p>Frågan visas på storbilden och svarsalternativen här på mobilen. Tryck på det svar du tror är rätt – ju snabbare rätt svar, desto fler poäng.</p></div><p><a href="#" id="rename">Byt namn</a></p>`);
     $('rename').addEventListener('click', e => { e.preventDefault(); if (ch) supabaseClient.removeChannel(ch); ch = null; renderMe(); joinForm(); });
     return;
   }

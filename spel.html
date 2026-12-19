@@ -286,6 +286,7 @@ function onState(s) {
     endShown = false;
     render(`<div class="center"><div class="big">🎉</div><h1>Du är med!</h1><p>Hej ${esc(name)} – vänta tills spelet startar.</p>
       <span class="pill">${esc(GAME_NAMES[s.game] || '')} · 👥 ${(s.players || []).filter(p => p.on).length} spelare</span>
+      ${s.about ? `<div class="rules"><b>📖 Så går det till</b><p>${esc(s.about)}</p></div>` : ''}
       <p><a href="#" id="rename">Byt namn</a></p></div>`);
     $('rename').addEventListener('click', e => { e.preventDefault(); if (ch) supabaseClient.removeChannel(ch); ch = null; renderMe(); joinForm(); });
     return;

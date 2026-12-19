@@ -178,7 +178,7 @@ function onState(s) {
 
   if (s.phase === 'lobby') {
     render(`<div class="center"><div class="big">🎵</div><h1>Du är med!</h1><p>Hej ${esc(name)} – vänta tills spelet startar.</p><span class="pill">👥 ${(s.players || []).filter(p => p.on).length} spelare</span>
-      <p style="font-size:0.85rem">${s.mode === 'turn' ? 'Ni turas om att placera låtar. När det inte är din tur kan du utmana!' : 'Alla placerar varje låt samtidigt i sin egen tidslinje.'} Först till ${s.goal} kort vinner.</p>
+      <div class="rules"><b>📖 Så går det till</b><p>Lyssna på låten och placera den före, efter eller mellan låtarna du redan har. Rätt placering = kortet är ditt. ${s.mode === 'turn' ? 'Ni turas om att placera låtar. När det inte är din tur kan du utmana!' : 'Alla placerar varje låt samtidigt i sin egen tidslinje.'} Först till ${s.goal} kort vinner.</p></div>
       <p><a href="#" id="rename">Byt namn</a></p></div>`);
     $('rename').addEventListener('click', e => { e.preventDefault(); if (ch) supabaseClient.removeChannel(ch); ch = null; renderMe(); joinForm(); });
     return;

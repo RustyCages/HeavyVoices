@@ -113,6 +113,7 @@
         <p class="text-muted" style="font-size:0.85rem;margin-top:0.6rem" id="minNote">Minst 2 spelare behövs.</p>
       </div>
     </div>
+    <div class="rules"><b>📖 Så går det till</b><p id="lobbyAbout"></p></div>
   </section>
 
   <!-- Ritleken -->
@@ -301,7 +302,7 @@ function openRoom() {
   try { const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); $('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch (e) { $('qr').hidden = true; }
   $('joinUrl').textContent = location.host + '/spel.html';
   $('joinCode').textContent = code;
-  $('lobbyGame').textContent = GAMES[game].name;
+  $('lobbyGame').textContent = GAMES[game].name; $('lobbyAbout').textContent = GAMES[game].about || GAMES[game].desc || '';
   if (!plug()) { const o = gameOpts(); rounds = o.rounds || 1; turnSec = o.time || 80; }
   $('minNote').textContent = `Minst ${GAMES[game].minPlayers || 2} spelare behövs.`;
   document.querySelectorAll('.gcode').forEach(el => el.textContent = code);
@@ -331,6 +332,7 @@ function sendState() {
   if (!rt) return;
   const p = { game, phase, code, turn, totalTurns, drawer,
     players: [...players.values()].map(x => ({ pid: x.pid, name: x.name, score: x.score, on: x.on, ok: correct.has(x.pid) })) };
+  if (phase === 'lobby') p.about = GAMES[game].about || '';    // reglerna på väntskärmen i mobilen
   if (phase === 'choose') { p.choices = choices; p.remainMs = Math.max(0, tEnd - performance.now()); p.timeMs = 12000; }
   if (phase === 'draw' || phase === 'mime') { p.remainMs = Math.max(0, tEnd - performance.now()); p.timeMs = turnSec * 1000; p.hint = hintText(); p.len = word.length; }
   if (phase === 'draw' || phase === 'mime') p.word = word;    // visas bara på ritarens/mimarens mobil

@@ -147,7 +147,7 @@
 
   <!-- resultat -->
   <section id="result" hidden>
-    <a href="/medlem/party.html" class="back-btn">&larr; Party</a>
+    <button type="button" class="back-btn" id="resultBack" style="border:0">&larr; Mobilspel</button>
     <div class="winner" id="winner"></div>
     <div class="podium" id="podium"></div>
     <div class="acts" style="margin-top:1.4rem"><button type="button" id="againBtn">🔁 Spela igen</button><button type="button" class="btn-outline" id="menuBtn">Mobilspel</button></div>
@@ -195,7 +195,25 @@ const GAMES = {
 Object.values(window.HVGames || {}).forEach(g => { GAMES[g.id] = g; });
 const plug = () => (window.HVGames || {})[game] || null;     // spelet om det är ett av js/games/*.js
 const SECTIONS = ['menu', 'setup', 'lobby', 'draw', 'mime', 'result'];
+// Bakåtknappen på mobilen/i webbläsaren: från ett spel går den till Mobilspelsmenyn, inte ut till Party-startsidan.
+// Ett steg läggs i historiken när man lämnar menyn och tas bort när man är tillbaka.
+let curSection = 'menu';
+const inSpel = () => !!(history.state && history.state.hvSpel);
+function trackBack(id) {
+  curSection = id;
+  if (id === 'menu') { if (inSpel()) history.back(); }
+  else if (!inSpel()) history.pushState({ hvSpel: 1 }, '');
+}
+if (inSpel()) history.back();   // sidan laddades om mitt i ett spel – då visas menyn
+window.addEventListener('popstate', () => {
+  if (inSpel()) { if (curSection === 'menu') history.back(); return; }   // "framåt" från menyn – spelet finns inte kvar
+  if (curSection === 'menu') return;
+  const busy = !['setup', 'result'].includes(curSection) && players.size > 0;
+  if (busy && !confirm('Avsluta spelet?')) { history.pushState({ hvSpel: 1 }, ''); return; }
+  closeRoom(); show('menu');
+});
 function show(id) {
+  trackBack(id);
   const all = SECTIONS.concat(Object.keys(window.HVGames || {}).map(k => 'g-' + k));
   all.forEach(s => { const el = $(s); if (el) el.hidden = s !== id; });
   const p = plug();
@@ -581,7 +599,7 @@ $('goBtn').addEventListener('click', startGame);
 $('lobbyCancel').addEventListener('click', () => { closeRoom(); renderSetup(); show('setup'); });
 [$('drawQuit'), $('mimeQuit'), ...document.querySelectorAll('[data-quit]')].forEach(b => b.addEventListener('click', () => { if (confirm('Avsluta spelet?')) { closeRoom(); show('menu'); } }));
 $('againBtn').addEventListener('click', () => { if (!rt) { renderSetup(); show('setup'); return; } phase = 'lobby'; { const p = plug(); if (p && p.host.lobby) p.host.lobby(gameOpts(), H); } correct = new Set(); drawer = null; renderLobby(); show('lobby'); sendState(); });
-$('menuBtn').addEventListener('click', () => { closeRoom(); show('menu'); });
+[$('menuBtn'), $('resultBack')].forEach(b => b.addEventListener('click', () => { closeRoom(); show('menu'); }));
 window.addEventListener('beforeunload', closeRoom);
 
 (async () => {

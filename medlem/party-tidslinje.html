@@ -105,7 +105,7 @@
 <div class="container">
   <!-- inställningar -->
   <section id="setup">
-    <div class="party-top"><a href="/medlem/party.html" class="back-btn">&larr; Party</a><button type="button" class="btn-outline bs-btn" data-bigscreen>📺 Storbild</button></div>
+    <div class="party-top"><a href="/medlem/party-spel.html" class="back-btn" data-back>&larr; Mobilspel</a><button type="button" class="btn-outline bs-btn" data-bigscreen>📺 Storbild</button></div>
     <h1 class="party-title">Tids<span class="hot">linjen</span></h1>
     <p class="party-sub game-about">Lyssna på låten och placera den rätt i din tidslinje – före, efter eller mellan låtarna du redan har. Rätt placering = kortet är ditt. Först till målet vinner! Spela med mobilerna eller direkt på storbildsskärmen.</p>
     <div class="setup">
@@ -202,7 +202,7 @@
 
   <!-- vinnare -->
   <section id="result" hidden>
-    <a href="/medlem/party.html" class="back-btn">&larr; Party</a>
+    <a href="/medlem/party-spel.html" class="back-btn" data-back>&larr; Mobilspel</a>
     <div class="winner" id="winner"></div>
     <div class="others" id="finalLines"></div>
     <div class="acts" style="margin-top:1.4rem"><button type="button" id="againBtn">🔁 Spela igen</button></div>
@@ -358,6 +358,10 @@ $('startBtn').addEventListener('click', () => mode === 'local' ? start() : openR
 $('againBtn').addEventListener('click', () => { if (rt) { backToLobby(); return; } show('setup'); renderTeams(); });
 $('lockBtn').addEventListener('click', lock);
 $('nextBtn').addEventListener('click', next);
+// Tidslinjen öppnas från Mobilspel: gå tillbaka dit i historiken i stället för att lägga på ett nytt steg
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', e => {
+  if (document.referrer.split('?')[0] === location.origin + '/medlem/party-spel.html' && history.length > 1) { e.preventDefault(); history.back(); }
+}));
 $('quitBtn').addEventListener('click', () => { if (confirm('Avsluta spelet?')) { audio.pause(); show('setup'); renderTeams(); } });
 document.addEventListener('keydown', e => {
   if ($('play').hidden || e.target.matches('input, textarea')) return;

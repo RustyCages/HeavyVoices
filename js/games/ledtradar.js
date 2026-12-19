@@ -221,6 +221,7 @@
 
   G.ledtradar = {
     id: 'ledtradar', emo: '🚂', name: '🚂 Ledtrådarna', title: 'Led<span class="hot">trådarna</span>', minPlayers: 1, bgMusic: false, showMusic: 'travel',
+    about: 'Vilken stad eller artist söks? Fem ledtrådar visas en i taget, värda 10, 8, 6, 4 och 2 poäng. Skriv din gissning på mobilen och lås den när du tror att du vet. Du kan bara låsa en gång per omgång, så chansa inte för tidigt!',
     desc: 'Fem ledtrådar värda 10, 8, 6, 4 och 2 poäng. Skriv din gissning på mobilen och lås den när du tror att du vet – ju tidigare, desto fler poäng.',
     opts: [
       { key: 'kind', label: 'Vad gissar vi?', values: [['stad', '🌍 Huvudstäder'], ['artist', '🎸 Artister & band']], def: 'stad', help: 'Huvudstäder: ledtrådar från Wikidata. Artister: klassisk rock, hårdrock, metal och punk – sista ledtråden spelar största hitten.' },

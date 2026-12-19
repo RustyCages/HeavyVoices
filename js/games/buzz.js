@@ -141,6 +141,7 @@
 
   G.buzz = {
     id: 'buzz', emo: '⚡', name: '⚡ Snabbaste fingret', title: 'Snabbaste <span class="hot">fingret</span>', minPlayers: 1, bgMusic: false,
+    about: 'En låt spelas och alla har en stor knapp på mobilen. Först att trycka säger låt och artist högt, och frågeledaren dömer. Båda rätt ger 150 poäng, ett rätt ger 75. Fel svar kostar 50, och du får inte svara mer på den låten.',
     desc: 'Storbilden spelar en låt – alla har en stor buzzer på mobilen. Först att trycka säger låt och artist högt, frågeledaren dömer.',
     opts: [
       { key: 'songs', label: 'Antal låtar', values: [[10, '10'], [15, '15'], [20, '20']], def: 10 },

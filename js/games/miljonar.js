@@ -244,6 +244,7 @@
 
   G.miljonar = {
     id: 'miljonar', emo: '💰', name: '💰 Miljonärsstegen', title: 'Miljonärs<span class="hot">stegen</span>', minPlayers: 1, bgMusic: false, showMusic: 'think',
+    about: 'En i taget sitter i heta stolen och får upp till 15 allt svårare frågor på väg mot miljonen. Ta hjälp av 50/50, publiken eller byt fråga – eller stanna och behåll summan. De andra tippar svaret på mobilen och får 100 poäng för rätt tips.',
     desc: 'En i taget i heta stolen: 15 allt svårare frågor upp till miljonen. Livlinor: 50/50, fråga publiken (alla röstar på mobilen) och byt fråga.',
     opts: [
       { key: 'seats', label: 'Antal spelare i heta stolen', values: [[1, '1'], [3, '3'], [5, '5'], [0, 'Alla']], def: 3, help: 'De andra är publik – de kan tippa på varje fråga (+100 poäng) och röstar när livlinan används.' },

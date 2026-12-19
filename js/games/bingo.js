@@ -216,6 +216,7 @@
 
   G.bingo = {
     id: 'bingo', emo: '🎟️', name: '🎟️ Låtbingo', title: 'Låt<span class="hot">bingo</span>', minPlayers: 1, bgMusic: false,
+    about: 'Alla får en bricka med låtar på mobilen. Storbilden spelar klipp, och du kryssar låtarna du känner igen. Tryck BINGO! när du har en hel rad, kolumn eller diagonal. Men se upp – har någon av låtarna inte spelats blir det falskt bingo!',
     desc: 'Alla får en bingobricka med låttitlar på mobilen. Storbilden spelar klipp – känner du igen låten kryssar du den. Hel rad = BINGO!',
     opts: [
       { key: 'size', label: 'Brickans storlek', values: [[3, '3 × 3'], [4, '4 × 4']], def: 4, help: '3 × 3 går fortare.' },

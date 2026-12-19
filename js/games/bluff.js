@@ -167,6 +167,7 @@
 
   G.bluff = {
     id: 'bluff', emo: '🤥', name: '🤥 Bluffen', title: 'Bluff<span class="hot">en</span>', minPlayers: 2, bgMusic: true,
+    about: 'En klurig rockfråga visas och alla hittar på ett trovärdigt svar på mobilen. Sedan röstar alla på det svar de tror är rätt. Du får 100 poäng för rätt svar och 50 för varje spelare du lurar.',
     desc: 'En klurig rockfråga – alla hittar på ett trovärdigt svar på mobilen. Sedan röstar alla på det de tror är rätt. Lura de andra!',
     opts: [
       { key: 'rounds', label: 'Antal frågor', values: [[5, '5'], [8, '8'], [10, '10']], def: 5 },

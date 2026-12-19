@@ -93,6 +93,7 @@
   <section id="setup" hidden>
     <button type="button" class="back-btn" id="setupBack" style="border:0">&larr; Mobilspel</button>
     <h1 class="party-title" id="setupTitle"></h1>
+    <p class="party-sub game-about" id="setupAbout"></p>
     <div class="setup" id="setupBody"></div>
   </section>
 
@@ -184,8 +185,10 @@ const WORD_OPT = { key: 'words', label: 'Ord', values: [['mix', '🎲 Blandat'],
   help: 'Blandat = Rock & metal + Vardag. Band & låtar är svårast: kända namn och titlar inom hårdrock och metal.' };
 const GAMES = {
   draw: { id: 'draw', emo: '🎨', name: '🎨 Ritleken', title: 'Rit<span class="hot">leken</span>', opts: [WORD_OPT, ...ROUND_OPTS], minPlayers: 2,
+    about: 'En väljer mellan tre ord och ritar på mobilen. Teckningen syns direkt på storbilden och alla andra skriver sina gissningar. Ju snabbare du gissar rätt, desto fler poäng – och den som ritar får 25 poäng för varje rätt gissning.',
     desc: 'En ritar på mobilen, alla andra gissar. Snabbast rätt vinner poäng – och den som ritar får poäng för varje rätt gissning.' },
   mime: { id: 'mime', emo: '🎭', name: '🎭 Mimleken', title: 'Mim<span class="hot">leken</span>', opts: [WORD_OPT, ...ROUND_OPTS], minPlayers: 2,
+    about: 'Charader! Mobilen visar ett ord som bara mimaren ser. Mima utan ord och ljud medan de andra gissar högt, och frågeledaren trycker på den som gissade rätt. Det ger 100 poäng till den som gissade och 50 till mimaren. Hinn med så många ord som möjligt innan tiden är ute!',
     desc: 'Charader! Mobilen visar ett ord för den som mimar, resten gissar högt. Frågeledaren trycker vem som gissade rätt.' },
 };
 Object.values(window.HVGames || {}).forEach(g => { GAMES[g.id] = g; });
@@ -241,6 +244,7 @@ document.querySelectorAll('[data-game]').forEach(b => b.addEventListener('click'
 function renderSetup() {
   const g = GAMES[game];
   $('setupTitle').innerHTML = g.title;
+  $('setupAbout').textContent = g.about || g.desc || '';   // about = hur spelet går till, desc = kort text på rutan i menyn
   (g.opts || []).forEach(o => { if (optv[game + ':' + o.key] == null) optv[game + ':' + o.key] = o.def; });
   $('setupBody').innerHTML = (g.opts || []).map(o => `<div class="box"><h3>${esc(o.label)}</h3><div class="seg" data-k="${o.key}">${o.values.map(([v, l]) =>
     `<button type="button" data-v="${esc(v)}" aria-pressed="${String(v) === String(optv[game + ':' + o.key])}">${esc(l)}</button>`).join('')}</div>${o.help ? `<p>${esc(o.help)}</p>` : ''}</div>`).join('')

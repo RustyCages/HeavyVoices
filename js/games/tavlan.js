@@ -211,6 +211,7 @@
 
   G.tavlan = {
     id: 'tavlan', emo: '🟦', name: '🟦 Frågetavlan', title: 'Fråge<span class="hot">tavlan</span>', minPlayers: 2, bgMusic: false, showMusic: 'think',
+    about: 'Välj kategori och poäng på tavlan, från 100 till 500. Alla trycker in på mobilen och den snabbaste får svara. Rätt svar ger poängen och rätten att välja nästa fråga, men fel svar drar av lika mycket.',
     desc: 'Jeopardy-tavla på storbilden! Välj kategori och poäng, alla trycker in på mobilen – snabbast svarar. Fel svar kostar poäng.',
     opts: [
       { key: 'theme', label: 'Tema', values: [['allm', '🧠 Allmänbildning'], ['musik', '🤘 Musik']], def: 'allm', help: 'Allmänbildning: 6 kategorier. Musik: Klassisk rock, Hårdrock, Metal och Punk.' },

@@ -470,6 +470,7 @@
 
   G.tartbitar = {
     id: 'tartbitar', emo: '🥧', name: '🥧 Tårtbitarna', title: 'Tårt<span class="hot">bitarna</span>', minPlayers: 2, bgMusic: true,
+    about: 'Frågesport med spelbräde! Slå tärningen på mobilen, välj ruta och svara på frågan. Rätt svar ger ett nytt slag, och rätt svar på ett högkvarter ger en tårtbit. Samla bitarna, ta dig in till mitten och klara slutfrågan. Spela en och en eller i lag med en mobil per lag.',
     desc: 'Frågesport med spelbräde! Slå tärningen och flytta din pjäs från mobilen, svara rätt på högkvarteren och samla tårtbitar. Spela i lag: ett lag = en mobil.',
     opts: [
       { key: 'theme', label: 'Tema', values: [['allm', '🧠 Allmänbildning'], ['musik', '🤘 Musik']], def: 'allm', help: 'Musik: fyra kategorier – Klassisk rock, Hårdrock, Metal och Punk.' },

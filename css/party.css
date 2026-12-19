@@ -230,3 +230,6 @@ body.party-page::after { right: 8vw; animation: party-sweep 11s ease-in-out infi
   #draw .side::after, #mime .side::after, #g-bluff .side::after, #g-ledtradar .side::after,
   #g-miljonar #mjMain::after, #play::after { content: ''; display: block; width: min(100%, 13rem); margin: 1.6rem auto 0; aspect-ratio: 640 / 493; background: var(--hvl) center / contain no-repeat; opacity: 0.85; }
 }
+
+/* beskrivning under spelets titel */
+.game-about { max-width: 66rem; margin-top: 0.4rem; font-size: 1.1rem; line-height: 1.5; color: #d1d5db; }

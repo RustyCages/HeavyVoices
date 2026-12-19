@@ -222,10 +222,30 @@ const COLORS = ['#E5A968', '#ff3d5a', '#60a5fa', '#4ade80', '#c084fc', '#facc15'
 const $ = id => document.getElementById(id);
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
 function toast(msg, ms = 4000) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms); }
-const show = id => {
+const showSection = id => {
   ['setup', 'lobby', 'oplay', 'loading', 'play', 'result'].forEach(s => $(s).hidden = s !== id);
   if (id === 'setup' || id === 'lobby' || id === 'loading') PartyMedia.lobbyMusic(true); else if (id === 'play' || id === 'oplay') PartyMedia.lobbyMusic(false);
 };
+// Bakåtknappen på mobilen: härifrån går den till Mobilspelsmenyn, och frågar först om ett spel pågår.
+// Ett steg läggs i historiken när man lämnar inställningarna och tas bort när man är tillbaka där.
+let curSection = 'setup';
+const inSpel = () => !!(history.state && history.state.hvSpel);
+const show = id => {
+  curSection = id;
+  if (id === 'setup') { if (inSpel()) history.back(); }
+  else if (!inSpel()) history.pushState({ hvSpel: 1 }, '');
+  showSection(id);
+};
+const fromMobilspel = () => document.referrer.split('?')[0] === location.origin + '/medlem/party-spel.html' && history.length > 1;
+if (inSpel()) history.back();   // sidan laddades om mitt i ett spel – då visas inställningarna
+window.addEventListener('popstate', () => {
+  if (inSpel()) { if (curSection === 'setup') history.back(); return; }
+  if (curSection === 'setup') return;
+  const busy = curSection === 'play' || curSection === 'oplay' || (curSection === 'lobby' && onlinePlayers().length > 0);
+  if (busy && !confirm('Avsluta spelet?')) { history.pushState({ hvSpel: 1 }, ''); return; }
+  closeRoom(); curSection = 'setup'; showSection('setup');
+  if (fromMobilspel()) history.back(); else location.replace('/medlem/party-spel.html');
+});
 const SEEN_KEY = 'hv-timeline-seen';
 const getSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch (e) { return []; } };
 const saveSeen = ids => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(ids.slice(-800))); } catch (e) {} };
@@ -360,7 +380,7 @@ $('lockBtn').addEventListener('click', lock);
 $('nextBtn').addEventListener('click', next);
 // Tidslinjen öppnas från Mobilspel: gå tillbaka dit i historiken i stället för att lägga på ett nytt steg
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', e => {
-  if (document.referrer.split('?')[0] === location.origin + '/medlem/party-spel.html' && history.length > 1) { e.preventDefault(); history.back(); }
+  if (fromMobilspel()) { e.preventDefault(); history.back(); }
 }));
 $('quitBtn').addEventListener('click', () => { if (confirm('Avsluta spelet?')) { audio.pause(); show('setup'); renderTeams(); } });
 document.addEventListener('keydown', e => {

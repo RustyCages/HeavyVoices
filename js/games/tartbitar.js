@@ -475,7 +475,7 @@
       { key: 'theme', label: 'Tema', values: [['allm', '🧠 Allmänbildning'], ['musik', '🤘 Musik']], def: 'allm', help: 'Musik: fyra kategorier – Klassisk rock, Hårdrock, Metal och Punk.' },
       { key: 'need', label: 'Tårtbitar för att vinna', values: [[3, '3 – snabbt'], [0, 'Alla – klassiskt']], def: 3, help: 'Med alla bitar tar man sig in till mitten och får en slutfråga – kategorin väljer motståndaren.' },
       { key: 'mode', label: 'Svar', values: [['mc', 'Flervalsfrågor'], ['oral', 'Svara högt']], def: 'mc', help: 'Flerval: svara på mobilen, de andra kan tippa för +5. Svara högt: de andra ser svaret på mobilen och dömer.' },
-      { key: 'six', label: 'Sjätte kategorin (allmänbildning)', values: [['sport', '⚽ Sport'], ['rock', '🤘 Rock'], ['kor', '🎤 Heavy Voices']], def: 'sport', help: 'Heavy Voices = frågor från körens egen frågebank och "fortsätt raden" ur repertoaren.' },
+      { key: 'six', label: 'Sjätte kategorin (allmänbildning)', values: [['sport', '⚽ Sport'], ['rock', '🤘 Rock']], def: 'sport' },
       { key: 'lang', label: 'Språk', values: [['sv', 'Svenska'], ['en', 'Engelska (original)']], def: 'sv' },
       { key: 'limit', label: 'Tidsgräns', values: [[0, 'Ingen'], [30, '30 min'], [45, '45 min']], def: 0, help: 'När tiden är ute vinner den med flest poäng (100 per tårtbit, 10 per rätt svar).' },
     ],

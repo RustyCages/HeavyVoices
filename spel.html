@@ -220,7 +220,10 @@ function guesserUI(s, drawerName, me) {
     <div class="hint" id="hint">${esc(s.hint || '')}</div>
     ${me && me.ok ? '<div class="fb ok">✅ Du har gissat rätt! Vänta på de andra…</div>'
       : `<form class="guess" id="gf"><input id="g" placeholder="Din gissning…" autocomplete="off" autocapitalize="off" enterkeyhint="send"><button type="submit">➤</button></form><div class="fb" id="fb"></div>`}`);
+  // vyn ritas om mitt i turen när man gissat rätt – behåll det som redan är ritat
+  const drawn = viewer && viewer.turn === s.turn ? viewer.strokes : [];
   viewer = makeCanvas($('view'));
+  viewer.turn = s.turn; viewer.strokes = drawn; viewer.redraw();
   const f = $('gf');
   if (f) f.addEventListener('submit', e => {
     e.preventDefault();

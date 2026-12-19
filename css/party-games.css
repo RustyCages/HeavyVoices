@@ -23,6 +23,9 @@
 .vinyl { width: clamp(9rem, 22vw, 14rem); aspect-ratio: 1; border-radius: 50%;
   background: radial-gradient(circle, var(--accent) 0 14%, #111 15% 17%, #1b1b1f 18% 30%, #0d0d10 31% 33%, #1b1b1f 34% 46%, #0d0d10 47% 49%, #1b1b1f 50% 70%, #0d0d10 71% 100%);
   box-shadow: 0 10px 30px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(255,255,255,0.05); }
+/* skivetikett med Heavy Voices-loggan – snurrar med skivan */
+.vinyl { position: relative; }
+.vinyl::after { content: ''; position: absolute; inset: 27%; border-radius: 50%; background: url('/icons/logo.webp') center / 76% no-repeat, radial-gradient(circle, #a3162e, #5c0a18); box-shadow: 0 0 0 3px var(--accent), 0 0 0 5px #0b0c10; }
 .vinyl.spin { animation: spin 2.2s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -224,6 +227,8 @@
 .jt-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0.5rem; }
 .jt-cat { display: grid; place-items: center; text-align: center; min-height: 4.6rem; padding: 0.4rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--cc) 30%, #111317); border-bottom: 4px solid var(--cc); font-family: 'Roboto Condensed', sans-serif; font-weight: 700; text-transform: uppercase; font-size: clamp(0.8rem, 1.5vw, 1.1rem); line-height: 1.15; }
 .jt-tile { min-height: clamp(3.4rem, 10vh, 6rem); border-radius: 0.6rem; background: linear-gradient(160deg, #1d3b8f, #10225a); color: #facc15; border: 1px solid rgba(250,204,21,0.35); font-family: 'Roboto Condensed', sans-serif; font-weight: 700; font-size: clamp(1.4rem, 3.4vw, 2.6rem); text-shadow: 0 2px 0 #000; }
+/* använda rutor: loggan svagt i bakgrunden */
+.jt-tile:disabled::before { content: ''; display: block; width: min(72%, 6rem); aspect-ratio: 480 / 220; margin: auto; background: url('/icons/logo-text.webp') center / contain no-repeat; opacity: 0.28; }
 .jt-tile:disabled { background: rgba(255,255,255,0.03); border-color: var(--border); opacity: 1; }
 .jt-mob { gap: 0.3rem; }
 .jt-mob .jt-cat { min-height: 3.2rem; font-size: 0.6rem; padding: 0.2rem; overflow-wrap: anywhere; hyphens: auto; }

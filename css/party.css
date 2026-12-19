@@ -211,3 +211,22 @@ body.party-page::after { right: 8vw; animation: party-sweep 11s ease-in-out infi
   @keyframes jbShake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   @media (max-width: 560px) { .join-box { grid-template-columns: minmax(0, 1fr); } .join-box .jb-row input { flex: 1 1 0; width: auto; } }
   .join-box input { min-width: 0; } .join-box .jb-text, .join-box .jb-row { min-width: 0; }
+
+/* Heavy Voices-loggan i spelen. --hvl = hela loggan med dödskallen, --hvt = bara texten */
+:root { --hvl: url('/icons/logo.webp'); --hvt: url('/icons/logo-text.webp'); }
+/* lobbyn: stor logga till höger på storbild */
+@media (min-width: 1050px) {
+  section > .lobby { grid-template-columns: auto minmax(0, 1fr) auto; }
+  section > .lobby::after { content: ''; width: clamp(15rem, 24vw, 23rem); aspect-ratio: 640 / 493; align-self: center; background: var(--hvl) center / contain no-repeat; filter: drop-shadow(0 0 26px rgba(255,61,90,0.45)); }
+}
+/* vinnarsidan: till höger på storbild, under resultatet på mindre skärmar */
+#result::after { content: ''; display: block; width: 11rem; margin: 2rem auto 0; aspect-ratio: 640 / 493; background: var(--hvl) center / contain no-repeat; filter: drop-shadow(0 0 26px rgba(255,61,90,0.45)); }
+@media (min-width: 1050px) {
+  #result { position: relative; min-height: 34rem; padding-right: calc(clamp(15rem, 26vw, 25rem) + 2rem); }
+  #result::after { position: absolute; right: 0; top: 7rem; margin: 0; width: clamp(15rem, 26vw, 25rem); }
+}
+/* spel utan egen plats för loggan: i det lediga utrymmet på storbilden */
+@media (min-width: 1050px) {
+  #draw .side::after, #mime .side::after, #g-bluff .side::after, #g-ledtradar .side::after,
+  #g-miljonar #mjMain::after, #play::after { content: ''; display: block; width: min(100%, 13rem); margin: 1.6rem auto 0; aspect-ratio: 640 / 493; background: var(--hvl) center / contain no-repeat; opacity: 0.85; }
+}

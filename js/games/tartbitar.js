@@ -80,7 +80,7 @@
       <circle cx="500" cy="500" r="496" fill="#16171d" stroke="rgba(229,169,104,0.35)" stroke-width="4"/>
       <circle cx="500" cy="500" r="360" fill="#0f1015"/>
       <g class="tb-sq">${sq}</g>
-      <g class="tb-n hub" data-n="${HUB}">${hub}<circle cx="500" cy="500" r="44" fill="#0f1015" stroke="#E5A968" stroke-width="4"/><text x="500" y="502" font-size="40">🥧</text></g>
+      <g class="tb-n hub" data-n="${HUB}">${hub}<circle cx="500" cy="500" r="54" fill="#0f1015" stroke="#E5A968" stroke-width="4"/><image href="/icons/logo.webp" x="459" y="468" width="82" height="64"/></g>
       <g class="tb-marks"></g><g class="tb-pieces"></g></svg>`;
   }
   function pieSVG(w, cats, color, size, label) {

@@ -4,6 +4,15 @@
 // Kräver supabase-config.js + auth.js.
 
 // ---------- Gäståtkomst: Party Mode utan konto, med kod eller länk (/party/?kod=ABC123) ----------
+// Körs sidan som den installerade appen Party Mode? (start_url i party/party.webmanifest har ?app=party, se js/install-app.js)
+function isPartyApp() {
+  try {
+    const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+    const a = new URLSearchParams(location.search).get('app');
+    if (a) sessionStorage.setItem('hv-app', a);   // följer med när man går vidare till en annan sida i appen
+    return standalone && sessionStorage.getItem('hv-app') === 'party';
+  } catch (e) { return false; }
+}
 const PartyGuest = {
   KEY: 'hv-party-code',
   // koden ur adressen (?kod=) eller den som sparats i den här fliken
@@ -11,14 +20,17 @@ const PartyGuest = {
     try {
       const u = new URLSearchParams(location.search).get('kod');
       if (u && u.trim()) { sessionStorage.setItem(this.KEY, u.trim().toUpperCase()); history.replaceState(null, '', location.pathname + location.hash); }
-      return sessionStorage.getItem(this.KEY) || '';
+      return sessionStorage.getItem(this.KEY) || (isPartyApp() && localStorage.getItem(this.KEY)) || '';
     } catch (e) { return ''; }
   },
   async check(code) {
     if (!code) return false;
-    try { const { data, error } = await supabaseClient.rpc('party_guest_check', { p_code: code }); return !error && data === true; } catch (e) { return false; }
+    this.offline = false;
+    try { const { data, error } = await supabaseClient.rpc('party_guest_check', { p_code: code }); if (error) this.offline = true; return !error && data === true; } catch (e) { this.offline = true; return false; }
   },
-  forget() { try { sessionStorage.removeItem(this.KEY); } catch (e) {} },
+  // i appen sparas koden på enheten så att man slipper skriva den varje gång – den kontrolleras ändå vid varje start
+  save(code) { try { sessionStorage.setItem(this.KEY, code.toUpperCase()); if (isPartyApp()) localStorage.setItem(this.KEY, code.toUpperCase()); } catch (e) {} },
+  forget() { try { sessionStorage.removeItem(this.KEY); if (!this.offline) localStorage.removeItem(this.KEY); } catch (e) {} },
   // rubrik som följer med anrop till edge functions (översättning av quizfrågor)
   headers() { const c = this.code(); return window.HV_GUEST && c ? { 'x-party-code': c } : {}; },
   // i gästläge ska länkar "tillbaka" gå till gästsidan i stället för medlemssidorna

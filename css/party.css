@@ -248,3 +248,7 @@ body.party-page::after { right: 8vw; animation: party-sweep 11s ease-in-out infi
 .join-fold .jf-arrow { color: var(--accent); font-size: 1.5rem; line-height: 1; transition: transform 0.2s; }
 .join-fold[open] .jf-arrow { transform: rotate(180deg); }
 .join-fold .join-box { margin: 0; padding: 0 1.2rem 1rem; background: none; border: 0; }
+
+/* Installera-knappen längst ner på Party Modes startsidor */
+.party-install { margin: 2rem 0 1rem; text-align: center; }
+.party-install .install-app-btn { font-size: 1.05rem; padding: 0.75rem 1.4rem; border-color: var(--accent); }

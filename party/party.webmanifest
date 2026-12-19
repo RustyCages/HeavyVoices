@@ -1,0 +1,18 @@
+{
+  "name": "Party Mode – Heavy Voices",
+  "short_name": "Party Mode",
+  "description": "Partyspel, rockquiz, karaoke, Rock-TV och Bergsprängaren – från Heavy Voices.",
+  "lang": "sv",
+  "id": "/party/",
+  "start_url": "/party/?app=party",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#121418",
+  "theme_color": "#121418",
+  "icons": [
+    { "src": "/icons/partymode-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/partymode-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/partymode-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

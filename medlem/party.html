@@ -7,6 +7,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/party.css">
+<link rel="manifest" href="/party/party.webmanifest">
+<link rel="apple-touch-icon" href="/icons/partymode-apple-touch.png">
+<meta name="theme-color" content="#121418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Party Mode">
 <style>html.gate body { visibility: hidden; }</style>
 <script>document.documentElement.classList.add('gate');</script>
 <style>
@@ -171,6 +177,7 @@
     </div>
 
     <div class="party-panel" id="adminPanel" hidden></div>
+    <div class="party-install" data-install-own="party" data-install-app="Installera Party Mode som app" hidden></div>
   </section>
 
   <!-- ===== KARAOKE (YouTube) ===== -->
@@ -240,6 +247,7 @@
 <script src="/js/audio-edit.js"></script>
 <script src="/js/bg-video.js"></script>
 <script src="/js/party.js"></script>
+<script src="/js/install-app.js" defer></script>
 <script>
 const STEMS_BUCKET = 'heavy-voices-stems';
 const FIXED_STEMS = [

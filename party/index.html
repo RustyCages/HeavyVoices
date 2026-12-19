@@ -8,6 +8,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/party.css">
+<link rel="manifest" href="/party/party.webmanifest">
+<link rel="apple-touch-icon" href="/icons/partymode-apple-touch.png">
+<meta name="theme-color" content="#121418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Party Mode">
 <style>
   .gate-box { max-width: 26rem; margin: 3rem auto 0; text-align: center; }
   .gate-box input { width: 100%; box-sizing: border-box; text-align: center; text-transform: uppercase; letter-spacing: 0.25em; font-size: 1.6rem; padding: 0.7rem 1rem; margin: 0.8rem 0; }
@@ -25,6 +31,7 @@
       <p class="gate-err" id="gateErr" role="status"></p>
       <button type="submit" class="btn" id="gateBtn">Öppna</button>
     </form>
+    <p id="gateLogin" hidden><a href="/logga-in.html" style="color:var(--text-muted)">Medlem? Logga in i stället</a></p>
   </section>
 
   <section id="hub" hidden>
@@ -54,17 +61,19 @@
       </a>
     </div>
     <p class="text-muted" style="text-align:center;margin-top:1.5rem;">Ska du bara delta i ett spel? Skanna QR-koden på storbildsskärmen – du behöver ingen kod.</p>
+    <div class="party-install" data-install-own="party" data-install-app="Installera Party Mode som app" hidden></div>
   </section>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/supabase-config.js"></script>
 <script src="/js/party.js"></script>
+<script src="/js/install-app.js" defer></script>
 <script>
 const $ = id => document.getElementById(id);
 async function open_(code) {
   if (await PartyGuest.check(code)) {
-    try { sessionStorage.setItem(PartyGuest.KEY, code.toUpperCase()); } catch (e) {}
+    PartyGuest.save(code);
     $('gate').hidden = true; $('hub').hidden = false;
     return true;
   }
@@ -79,7 +88,24 @@ $('gateForm').addEventListener('submit', async e => {
   $('gateBtn').disabled = false;
   if (!ok) { $('gateErr').textContent = 'Fel kod, eller så är Party Mode stängt just nu.'; $('gateCode').select(); }
 });
+// Öppnad som appen Party Mode: inloggade medlemmar med åtkomst går direkt till medlemmarnas Party Mode
+async function memberHasAccess() {
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session) return false;
+    const { data: m } = await supabaseClient.from('members').select('role, status, stamledare').eq('id', session.user.id).maybeSingle();
+    if (!m || m.status !== 'approved') return false;
+    if (m.role === 'admin' || m.stamledare) return true;
+    const { data: s } = await supabaseClient.from('party_settings').select('members_enabled').eq('id', 1).maybeSingle();
+    return !!(s && s.members_enabled);
+  } catch (e) { return false; }
+}
+$('gateLogin').addEventListener('click', () => { try { sessionStorage.setItem('hv-after-login', '/medlem/party.html'); } catch (e) {} });
 (async () => {
+  if (isPartyApp()) {
+    if (await memberHasAccess()) { location.replace('/medlem/party.html'); return; }
+    $('gateLogin').hidden = false;
+  }
   const code = PartyGuest.code();
   if (code && await open_(code)) return;
   PartyGuest.forget();

@@ -6,13 +6,14 @@
 // Svar:    { items: [ { q, correct, wrong, h, blocked? } | null ] }   i samma ordning som indata
 //          null = kunde inte översättas → klienten visar engelska.  { error, code } vid fel.
 // Secrets: DEEPL_API_KEY  (DeepL API Free slutar på ":fx" → api-free.deepl.com, annars api.deepl.com)
-// Behörighet: admin/stämledare alltid, medlemmar när party_settings.members_enabled = true.
+// Behörighet: admin/stämledare alltid, medlemmar när party_settings.members_enabled = true,
+//             gäster utan inloggning med rätt gästkod (header x-party-code, tabellen party_guest).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-party-code",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
@@ -72,13 +73,20 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return json({ error: "Inte inloggad" }, 401);
-  const { data: u, error: uErr } = await admin.auth.getUser(token);
-  if (uErr || !u?.user) return json({ error: "Ogiltig inloggning" }, 401);
-  const { data: me } = await admin.from("members").select("role, status, stamledare").eq("id", u.user.id).single();
-  if (!me || me.status !== "approved") return json({ error: "Inte godkänd medlem" }, 403);
-  if (me.role !== "admin" && !me.stamledare) {
-    const { data: s } = await admin.from("party_settings").select("members_enabled").eq("id", 1).maybeSingle();
-    if (!s?.members_enabled) return json({ error: "Party Mode är inte öppnat för medlemmar" }, 403);
+  const guestCode = (req.headers.get("x-party-code") ?? "").trim().toUpperCase();
+  const { data: u } = await admin.auth.getUser(token);
+  if (u?.user) {
+    const { data: me } = await admin.from("members").select("role, status, stamledare").eq("id", u.user.id).single();
+    if (!me || me.status !== "approved") return json({ error: "Inte godkänd medlem" }, 403);
+    if (me.role !== "admin" && !me.stamledare) {
+      const { data: s } = await admin.from("party_settings").select("members_enabled").eq("id", 1).maybeSingle();
+      if (!s?.members_enabled) return json({ error: "Party Mode är inte öppnat för medlemmar" }, 403);
+    }
+  } else {
+    // Gäst utan inloggning: kräver rätt gästkod och att gästläget är öppet
+    if (!guestCode) return json({ error: "Ogiltig inloggning" }, 401);
+    const { data: g } = await admin.from("party_guest").select("enabled, code").eq("id", 1).maybeSingle();
+    if (!g || !g.enabled || !g.code || g.code.toUpperCase() !== guestCode) return json({ error: "Fel gästkod" }, 403);
   }
 
   let body: any;

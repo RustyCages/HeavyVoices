@@ -179,10 +179,13 @@ const ROUND_OPTS = [
   { key: 'rounds', label: 'Antal varv', values: [[1, '1'], [2, '2'], [3, '3']], def: 1, help: 'Ett varv = alla har fått rita/mima en gång.' },
   { key: 'time', label: 'Tid per tur', values: [[60, '60 s'], [80, '80 s'], [100, '100 s']], def: 80 },
 ];
+// ordkategorier i Ritleken och Mimleken (js/party-words.js)
+const WORD_OPT = { key: 'words', label: 'Ord', values: [['mix', '🎲 Blandat'], ['rock', '🤘 Rock & metal'], ['band', '🎸 Band & låtar'], ['vardag', '🏠 Vardag']], def: 'mix',
+  help: 'Blandat = Rock & metal + Vardag. Band & låtar är svårast: kända namn och titlar inom hårdrock och metal.' };
 const GAMES = {
-  draw: { id: 'draw', emo: '🎨', name: '🎨 Ritleken', title: 'Rit<span class="hot">leken</span>', opts: ROUND_OPTS, minPlayers: 2,
+  draw: { id: 'draw', emo: '🎨', name: '🎨 Ritleken', title: 'Rit<span class="hot">leken</span>', opts: [WORD_OPT, ...ROUND_OPTS], minPlayers: 2,
     desc: 'En ritar på mobilen, alla andra gissar. Snabbast rätt vinner poäng – och den som ritar får poäng för varje rätt gissning.' },
-  mime: { id: 'mime', emo: '🎭', name: '🎭 Mimleken', title: 'Mim<span class="hot">leken</span>', opts: ROUND_OPTS, minPlayers: 2,
+  mime: { id: 'mime', emo: '🎭', name: '🎭 Mimleken', title: 'Mim<span class="hot">leken</span>', opts: [WORD_OPT, ...ROUND_OPTS], minPlayers: 2,
     desc: 'Charader! Mobilen visar ett ord för den som mimar, resten gissar högt. Frågeledaren trycker vem som gissade rätt.' },
 };
 Object.values(window.HVGames || {}).forEach(g => { GAMES[g.id] = g; });
@@ -353,6 +356,10 @@ function nextPlayer() {
   }
   return null;
 }
+function wordList() {
+  const w = window.PARTY_WORDS[game], k = gameOpts().words;
+  return w[k] || w.rock.concat(w.vardag);
+}
 function pickWords(list, n) {
   let pool = list.filter(w => !usedWords.has(w));
   if (pool.length < n) { usedWords.clear(); pool = list.slice(); }
@@ -380,7 +387,7 @@ function nextTurn() {
   setTimeout(() => jingle('start'), 150);
   if (game === 'draw') {
     show('draw'); clearCanvas();
-    phase = 'choose'; choices = pickWords(window.DRAW_WORDS, 3);
+    phase = 'choose'; choices = pickWords(wordList(), 3);
     $('drawWho').innerHTML = `🎨 <span style="color:var(--accent)">${esc(pname(drawer))}</span> ritar`;
     $('hint').textContent = '';
     overlay(`<div><div class="big">${esc(pname(drawer))}</div><p>väljer ett ord på sin mobil…</p></div>`);
@@ -388,7 +395,7 @@ function nextTurn() {
     startTimer(12000, () => onPick({ pid: drawer, idx: Math.floor(Math.random() * 3), auto: true }));
   } else {
     show('mime');
-    phase = 'mime'; word = pickWords(window.MIME_WORDS, 1)[0]; usedWords.add(word);
+    phase = 'mime'; word = pickWords(wordList(), 1)[0]; usedWords.add(word);
     renderMime();
     startTimer(turnSec * 1000, endTurn);
   }
@@ -447,6 +454,9 @@ function onCanvas(m) {
   else if (m.op === 'undo') strokes.pop();
   redraw();
 }
+// band och låtar: "motorhead" = Motörhead, "guns and roses" = Guns N' Roses, "number of the beast" = The Number of the Beast
+const foldName = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' n ').replace(/\b(and|och)\b/g, 'n').replace(/ing\b/g, 'in').replace(/^\s*the\b/, '').replace(/[^a-z0-9]+/g, '');
+const isLetter = c => /[\p{L}\p{N}]/u.test(c);
 const normWord = t => String(t || '').toLowerCase().normalize('NFC').replace(/[^a-z0-9åäöéüæø]+/g, '');
 function lev(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -459,7 +469,7 @@ function onGuess(m) {
   const p = players.get(m.pid); if (!p) return;
   const g = normWord(m.text), w = normWord(word);
   if (!g) return;
-  if (g === w) {
+  if (g === w || (window.PARTY_WORDS.draw.band.includes(word) && foldName(m.text) === foldName(word))) {
     correct.add(m.pid);
     const left = Math.max(0, tEnd - performance.now()) / (turnSec * 1000);
     const pts = Math.round(50 + 100 * left) + (correct.size === 1 ? 20 : 0);
@@ -478,12 +488,12 @@ function onGuess(m) {
 }
 function hintText() {
   if (!word) return '';
-  return [...word].map((ch, i) => ch === ' ' ? '  ' : revealed.includes(i) ? ch.toUpperCase() : '_').join(' ');
+  return [...word].map((ch, i) => ch === ' ' ? '  ' : !isLetter(ch) ? ch : revealed.includes(i) ? ch.toUpperCase() : '_').join(' ');
 }
 function maybeHint(frac) {
   // avslöja bokstäver när halva och tre fjärdedelar av tiden gått
   const want = frac < 0.25 ? 2 : frac < 0.5 ? 1 : 0;
-  const letters = [...word].map((c, i) => c !== ' ' ? i : -1).filter(i => i >= 0 && !revealed.includes(i));
+  const letters = [...word].map((c, i) => isLetter(c) ? i : -1).filter(i => i >= 0 && !revealed.includes(i));
   if (revealed.length < want && letters.length > 2) { revealed.push(letters[Math.floor(Math.random() * letters.length)]); sendState(); }
   $('hint').textContent = hintText();
 }
@@ -521,12 +531,12 @@ function award(pid) {
   PartyFX.confetti(70, false); jingle('correct');
   toast(`✅ ${pname(pid)} gissade "${word}"!`, 2500);
   // nytt ord till samma mimare så länge tiden räcker
-  word = pickWords(window.MIME_WORDS, 1)[0]; usedWords.add(word);
+  word = pickWords(wordList(), 1)[0]; usedWords.add(word);
   renderBoards(); sendState();
 }
 function onMimeSkip(m) {
   if (phase !== 'mime' || m.pid !== drawer) return;
-  word = pickWords(window.MIME_WORDS, 1)[0]; usedWords.add(word);
+  word = pickWords(wordList(), 1)[0]; usedWords.add(word);
   sendState();
 }
 $('mNext').addEventListener('click', () => { if (phase === 'reveal') nextTurn(); else endTurn(); });

@@ -263,7 +263,7 @@
         tm = H.timer(30000, f => { const b = el('tbTimer'); if (b) b.style.transform = `scaleX(${f})`; }, () => answer(null));
       } else { qOpts = null; qCorrect = -1; }
       go('question');
-      say(`${cats[ci].name}${kind === 'hq' ? ', om tårtbiten' : ''}. ${q.q}`, { interrupt: true });
+      say(`${cats[ci].name}${kind === 'hq' ? ', om tårtbiten' : ''}.`, { interrupt: true }); say(q.q, { lang: q.lang });
     }
     function answer(i) {
       if (phase !== 'question' || qOral) return;
@@ -284,7 +284,8 @@
       H.msg({ k: 'res', pid: cur, ok, wedge });
       if (ok) H.confetti(wedge || winner ? 160 : 60, false);
       go('result');
-      say(winner ? `Rätt! ${H.pname(cur)} vinner Tårtbitarna!` : ok ? (wedge ? `Rätt! ${H.pname(cur)} tar tårtbiten i ${cats[qi].name}.` : 'Rätt! Slå igen.') : `Tyvärr. Rätt svar är ${q.correct}.`, { interrupt: true });
+      say(winner ? `Rätt! ${H.pname(cur)} vinner Tårtbitarna!` : ok ? (wedge ? `Rätt! ${H.pname(cur)} tar tårtbiten i ${cats[qi].name}.` : 'Rätt! Slå igen.') : 'Tyvärr. Rätt svar är', { interrupt: true });
+      if (!ok && !winner) say(q.correct, { lang: q.lang });
       if (winner) { nextT = setTimeout(() => H.finish(), 5000); return; }
       if (wedge && result.all) H.toast(`🥧 ${H.pname(cur)} har alla tårtbitar – nu in till mitten!`, 5000);
       nextT = setTimeout(() => { if (checkTime()) return; if (ok) { roll = 0; q = null; result = null; go('roll'); H.msg({ k: 'turn', pid: cur }); } else nextTurn(); }, wedge ? 5000 : 4000);

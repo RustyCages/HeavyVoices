@@ -71,7 +71,8 @@
       all = q.keepOrder ? all.sort((a, b) => (parseFloat(a) - parseFloat(b)) || String(a).localeCompare(b)) : H.shuffle(all);
       opts = all; correctIdx = all.indexOf(q.correct); hidden = []; picked = null; aud = null; audVotes = new Map(); tips = new Map();
       go('q'); GS('next'); if (window.GameShow) GameShow.level(step / 14);
-      say(`Fråga ${step + 1}, för ${kr(LADDER[step])}. ${q.q} ` + opts.map((o, i) => `${'ABCD'[i]}: ${o}.`).join(' '), { interrupt: true });
+      say(`Fråga ${step + 1}, för ${kr(LADDER[step])}.`, { interrupt: true });
+      say(`${q.q} ` + opts.map((o, i) => `${'ABCD'[i]}: ${o}.`).join(' '), { lang: q.lang });
     }
     function lockIn(i) {
       if (phase !== 'q' || hidden.includes(i)) return;
@@ -85,7 +86,7 @@
           go('reveal');
           if (step === LADDER.length - 1) { nextT = setTimeout(() => endSeat('win'), 3500); return; }
           nextT = setTimeout(() => { step++; ask(); }, 3500);
-        } else { result = { ok: false }; GS('wrong'); say(`Tyvärr. Rätt svar var ${q.correct}.`, { interrupt: true }); go('reveal'); nextT = setTimeout(() => endSeat('wrong'), 4500); }
+        } else { result = { ok: false }; GS('wrong'); say('Tyvärr. Rätt svar var', { interrupt: true }); say(q.correct, { lang: q.lang }); go('reveal'); nextT = setTimeout(() => endSeat('wrong'), 4500); }
       }, step >= 4 ? 3000 : 1600);   // spänning
     }
     function endSeat(how) {

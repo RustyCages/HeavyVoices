@@ -62,7 +62,7 @@
         opts = all; correctIdx = all.indexOf(q.correct);
       } else { opts = null; correctIdx = -1; }
       go('read'); GS('next');
-      say(`${cats[t.ci].name} för ${t.v}. ${q.q}`, { interrupt: true });
+      say(`${cats[t.ci].name} för ${t.v}.`, { interrupt: true }); say(q.q, { lang: q.lang });
       nextT = setTimeout(openBuzz, READ_MS);
     }
     function openBuzz() {
@@ -102,7 +102,7 @@
         openBuzz();
       }
     }
-    function reveal() { clear(); result = result || { ok: false, none: !locked.size }; GS('timeup'); if (cur && cur.q) say(`Rätt svar: ${cur.q.correct}.`, { interrupt: true }); go('reveal'); nextT = setTimeout(next, 5000); }
+    function reveal() { clear(); result = result || { ok: false, none: !locked.size }; GS('timeup'); if (cur && cur.q) { say('Rätt svar:', { interrupt: true }); say(cur.q.correct, { lang: cur.q.lang }); } go('reveal'); nextT = setTimeout(next, 5000); }
     function next() {
       clear(); cur = null; result = null;
       if (!left().length) { H.finish(); return; }

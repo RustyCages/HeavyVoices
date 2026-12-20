@@ -23,13 +23,15 @@
   // emojis och symboler läses inte upp
   const clean = t => String(t || '').replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '').replace(/[«»"“”]/g, '').replace(/\s+/g, ' ').trim();
 
-  function fetchUrl(text) {
-    const k = mode + '|' + text;
+  // lang: 'en' för engelska frågor (frågesport på originalspråk eller ej översatt) – annars svenska
+  function fetchUrl(text, lang) {
+    const en = lang === 'en';
+    const k = mode + '|' + (en ? 'en|' : '') + text;
     if (urls.has(k)) return urls.get(k);
     const p = (async () => {
       if (!cloud || !sb()) return null;
       try {
-        const { data, error } = await sb().functions.invoke('tts', { body: { text, voice: mode } });
+        const { data, error } = await sb().functions.invoke('tts', { body: { text, voice: mode, lang: en ? 'en' : 'sv' } });
         if (error) return null;
         if (data && data.code === 'no_key') { cloud = false; return null; }
         return (data && data.url) || null;
@@ -39,23 +41,27 @@
     p.then(u => { if (!u) urls.delete(k); });   // försök igen nästa gång
     return p;
   }
-  function prefetch(t) { if (mode === 'off') return; (Array.isArray(t) ? t : [t]).map(clean).filter(Boolean).forEach(fetchUrl); }
+  function prefetch(t, lang) { if (mode === 'off') return; (Array.isArray(t) ? t : [t]).map(clean).filter(Boolean).forEach(x => fetchUrl(x, lang)); }
 
   // ---------- webbläsarens röst (reserv) ----------
-  let bVoice = null;
-  function pickBrowserVoice() {
+  // Bästa gratisröst: Microsoft Edge har Microsofts neurala röster ("Online (Natural)"), Chrome har Googles,
+  // Mac/iPhone har förbättrade röster som kan laddas ner i systeminställningarna.
+  function pickBrowserVoice(lang) {
     if (!root.speechSynthesis) return null;
-    const v = speechSynthesis.getVoices().filter(x => /^sv(-|_|$)/i.test(x.lang));
-    const score = x => (/natural|neural|premium|enhanced|förbättrad/i.test(x.name) ? 4 : 0) + (/google/i.test(x.name) ? 2 : 0) + (/alva|klara|sofie|hillevi|mattias/i.test(x.name) ? 1 : 0) + (x.localService ? 0 : 1);
-    bVoice = v.sort((a, b) => score(b) - score(a))[0] || null;
-    return bVoice;
+    const re = lang === 'en' ? /^en(-|_|$)/i : /^sv(-|_|$)/i;
+    const want = new RegExp(mode, 'i');
+    const v = speechSynthesis.getVoices().filter(x => re.test(x.lang));
+    const score = x => (/natural|neural|premium|enhanced|förbättrad/i.test(x.name) ? 8 : 0) + (want.test(x.name) ? 4 : 0) + (/google/i.test(x.name) ? 2 : 0)
+      + (lang === 'en' && /en-GB/i.test(x.lang) ? 1 : 0) + (x.localService ? 0 : 1);
+    return v.sort((a, b) => score(b) - score(a))[0] || null;
   }
-  if (root.speechSynthesis) { pickBrowserVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pickBrowserVoice); }
-  function browserSay(text) {
+  if (root.speechSynthesis) { pickBrowserVoice(); }
+  function browserSay(text, lang) {
     return new Promise(res => {
       if (!root.speechSynthesis) return res();
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'sv-SE'; if (bVoice || pickBrowserVoice()) u.voice = bVoice;
+      u.lang = lang === 'en' ? 'en-GB' : 'sv-SE';
+      const v = pickBrowserVoice(lang); if (v) u.voice = v;
       u.rate = 1.03; u.onend = u.onerror = () => res();
       speechSynthesis.speak(u);
       setTimeout(res, 2000 + text.length * 120);   // säkerhetsnät om onend aldrig kommer
@@ -78,7 +84,7 @@
           a.onended = a.onerror = () => res();
           a.play().catch(() => res());
         });
-      } else if (my === gen) await browserSay(item.text);
+      } else if (my === gen) await browserSay(item.text, item.lang);
     } finally {
       if (my === gen) {
         playing = null;
@@ -91,7 +97,7 @@
     const t = clean(text);
     if (!t || mode === 'off' || !soundOn()) return Promise.resolve();
     if (opts.interrupt) stop();
-    return new Promise(done => { queue.push({ text: t, url: fetchUrl(t), done }); pump(); });
+    return new Promise(done => { queue.push({ text: t, lang: opts.lang, url: fetchUrl(t, opts.lang), done }); pump(); });
   }
   function stop() {
     gen++;

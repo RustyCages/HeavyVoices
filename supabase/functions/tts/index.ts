@@ -1,7 +1,7 @@
 // tts – programledarröst för Party Mode med Microsoft Azure Speech (svenska neurala röster).
 // Varje text läses in EN gång: ljudet sparas i Storage (heavy-voices-stems/party/tts/<hash>.mp3) och återanvänds.
 //
-// Body:    { text, voice? }   voice: 'sofie' | 'mattias' | 'hillevi' (standard sofie)
+// Body:    { text, voice?, lang? }   voice: 'sofie' | 'mattias' | 'hillevi' (standard sofie), lang: 'sv' | 'en'
 //          { texts: [..], voice? }  förhämta flera (max 20) – svarar med en url per text
 // Svar:    { url } eller { urls: [] }   (signerad länk, 6 h)    { error, code: 'no_key' | ... } vid fel
 // Secrets: AZURE_SPEECH_KEY, AZURE_SPEECH_REGION (t.ex. swedencentral)
@@ -20,6 +20,12 @@ const VOICES: Record<string, string> = {
   sofie: "sv-SE-SofieNeural",
   mattias: "sv-SE-MattiasNeural",
   hillevi: "sv-SE-HilleviNeural",
+};
+// engelska frågor (ej översatta) läses med en brittisk röst av samma kön
+const EN_VOICES: Record<string, string> = {
+  sofie: "en-GB-SoniaNeural",
+  mattias: "en-GB-RyanNeural",
+  hillevi: "en-GB-LibbyNeural",
 };
 const BUCKET = "heavy-voices-stems";
 const xesc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -47,7 +53,10 @@ Deno.serve(async (req) => {
 
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "Ogiltig JSON" }, 400); }
-  const voice = VOICES[String(body?.voice || "sofie").toLowerCase()] || VOICES.sofie;
+  const vkey = String(body?.voice || "sofie").toLowerCase();
+  const en = body?.lang === "en";
+  const voice = (en ? EN_VOICES : VOICES)[vkey] || (en ? EN_VOICES.sofie : VOICES.sofie);
+  const xmlLang = en ? "en-GB" : "sv-SE";
   const list: string[] = (Array.isArray(body?.texts) ? body.texts : [body?.text])
     .slice(0, 20).map((t: unknown) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, 700));
   if (!list.some(Boolean)) return json({ error: "text saknas" }, 400);
@@ -61,7 +70,7 @@ Deno.serve(async (req) => {
     const { data: ex } = await admin.storage.from(BUCKET).createSignedUrl(path, 3600 * 6);
     if (ex?.signedUrl) return ex.signedUrl;          // createSignedUrl ger fel om filen inte finns
     if (!key || !region) throw Object.assign(new Error("Azure-nyckeln saknas"), { code: "no_key" });
-    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="sv-SE"><voice name="${voice}"><prosody rate="+4%">${xesc(text)}</prosody></voice></speak>`;
+    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${xmlLang}"><voice name="${voice}"><prosody rate="+4%">${xesc(text)}</prosody></voice></speak>`;
     const r = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
       method: "POST",
       headers: {

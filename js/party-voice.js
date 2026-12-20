@@ -14,7 +14,7 @@
   const LABEL = { off: 'Av', sofie: 'Sofie', mattias: 'Mattias', hillevi: 'Hillevi' };
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   let mode = MODES.includes(store.get('hv-voice')) ? store.get('hv-voice') : 'sofie';
-  let cloud = true;                 // false när Azure-nyckeln saknas → bara webbläsarens röst
+  let cloud = true, cloudOk = false;   // cloudOk = Azure har svarat med ljud                 // false när Azure-nyckeln saknas → bara webbläsarens röst
   const urls = new Map();           // röst|text → Promise<url|null>
   let queue = [], playing = null, gen = 0;
   const subs = [];
@@ -34,6 +34,7 @@
         const { data, error } = await sb().functions.invoke('tts', { body: { text, voice: mode, lang: en ? 'en' : 'sv' } });
         if (error) return null;
         if (data && data.code === 'no_key') { cloud = false; return null; }
+        if (data && data.url) cloudOk = true;
         return (data && data.url) || null;
       } catch (e) { return null; }
     })();
@@ -46,26 +47,47 @@
   // ---------- webbläsarens röst (reserv) ----------
   // Bästa gratisröst: Microsoft Edge har Microsofts neurala röster ("Online (Natural)"), Chrome har Googles,
   // Mac/iPhone har förbättrade röster som kan laddas ner i systeminställningarna.
+  // Välj röst efter valet Sofie/Mattias/Hillevi. Har enheten röster med de namnen (Microsoft Edge) används de.
+  // Annars: en mansröst till Mattias och en annan kvinnoröst till Hillevi om det finns – och har enheten bara
+  // en svensk röst (vanligt i Chrome och på iPhone) skiljs de åt med röstläget (mörkare/ljusare).
+  const MALE = /oskar|bengt|mattias|ryan|daniel|arthur|george|thomas|male|\bman\b/i;
+  const FEMALE = /alva|klara|sofie|hillevi|hedvig|sonia|libby|serena|kate|samantha|female|\bwoman\b/i;
   function pickBrowserVoice(lang) {
     if (!root.speechSynthesis) return null;
     const re = lang === 'en' ? /^en(-|_|$)/i : /^sv(-|_|$)/i;
-    const want = new RegExp(mode, 'i');
-    const v = speechSynthesis.getVoices().filter(x => re.test(x.lang));
-    const score = x => (/natural|neural|premium|enhanced|förbättrad/i.test(x.name) ? 8 : 0) + (want.test(x.name) ? 4 : 0) + (/google/i.test(x.name) ? 2 : 0)
+    const q = x => (/natural|neural|premium|enhanced|förbättrad/i.test(x.name) ? 8 : 0) + (/google/i.test(x.name) ? 2 : 0)
       + (lang === 'en' && /en-GB/i.test(x.lang) ? 1 : 0) + (x.localService ? 0 : 1);
-    return v.sort((a, b) => score(b) - score(a))[0] || null;
+    const v = speechSynthesis.getVoices().filter(x => re.test(x.lang)).sort((a, b) => q(b) - q(a));
+    if (!v.length) return null;
+    const m = mode === 'off' ? 'sofie' : mode;
+    const named = v.find(x => new RegExp(m, 'i').test(x.name));
+    if (named && lang !== 'en') return { voice: named, pitch: 1 };
+    const males = v.filter(x => MALE.test(x.name)), females = v.filter(x => !MALE.test(x.name));
+    if (m === 'mattias') return males[0] ? { voice: males[0], pitch: 1 } : { voice: v[0], pitch: 0.72 };
+    if (m === 'hillevi') return females[1] ? { voice: females[1], pitch: 1.05 } : { voice: females[0] || v[0], pitch: 1.22 };
+    return { voice: females[0] || v[0], pitch: 1 };
   }
-  if (root.speechSynthesis) { pickBrowserVoice(); }
+  if (root.speechSynthesis) { try { speechSynthesis.getVoices(); } catch (e) {} }
   function browserSay(text, lang) {
     return new Promise(res => {
       if (!root.speechSynthesis) return res();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = lang === 'en' ? 'en-GB' : 'sv-SE';
-      const v = pickBrowserVoice(lang); if (v) u.voice = v;
+      const pick = pickBrowserVoice(lang);
+      if (pick) { u.voice = pick.voice; u.pitch = pick.pitch; }
       u.rate = 1.03; u.onend = u.onerror = () => res();
       speechSynthesis.speak(u);
       setTimeout(res, 2000 + text.length * 120);   // säkerhetsnät om onend aldrig kommer
     });
+  }
+  // vilken röst som faktiskt används (visas när man byter)
+  function describe() {
+    if (mode === 'off') return 'Av';
+    if (cloud && cloudOk) return `${LABEL[mode]} (Azure)`;
+    const p = pickBrowserVoice('sv');
+    if (!p) return `${LABEL[mode]} – ingen svensk röst i webbläsaren`;
+    const nm = p.voice.name.replace(/^Microsoft\s+/i, '').replace(/\s*-\s*Swedish.*$/i, '');
+    return `${LABEL[mode]}: ${nm}${p.pitch < 0.95 ? ' (mörkare)' : p.pitch > 1.1 ? ' (ljusare)' : ''}`;
   }
 
   // Azure-ljudet spelas genom samma Web Audio-kanal som musiken (js/party-gameshow.js). På iPhone
@@ -145,9 +167,13 @@
   const drawAll = () => btns.forEach(el => { el.textContent = `🗣️ ${LABEL[mode]}`; el.title = 'Programledarröst – tryck för att byta (Av, Sofie, Mattias, Hillevi)'; el.setAttribute('aria-pressed', String(mode !== 'off')); });
   function button(el) {
     btns.push(el);
-    el.addEventListener('click', () => { setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]); drawAll(); if (mode !== 'off') say(`Hej! Jag heter ${LABEL[mode]} och leder spelet.`, { interrupt: true }); });
+    el.addEventListener('click', () => {
+      setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]); drawAll();
+      if (mode !== 'off') say(`Hej! Jag heter ${LABEL[mode]} och leder spelet.`, { interrupt: true }).then(() => { el.title = 'Röst: ' + describe(); });
+      if (typeof root.toast === 'function') root.toast('🗣️ ' + describe(), 2500);
+    });
     drawAll();
   }
 
-  root.Voice = { say, prefetch, stop, setMode, button, get mode() { return mode; }, get busy() { return !!playing || queue.length > 0; }, onIdle(f) { subs.push(f); } };
+  root.Voice = { describe, say, prefetch, stop, setMode, button, get mode() { return mode; }, get busy() { return !!playing || queue.length > 0; }, onIdle(f) { subs.push(f); } };
 })(window);

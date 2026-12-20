@@ -28,7 +28,7 @@
   .big { font-size: clamp(3rem, 16vw, 5rem); line-height: 1; }
   .word { font-family: 'Roboto Condensed', sans-serif; font-weight: 700; font-size: clamp(2.2rem, 11vw, 3.6rem); text-transform: uppercase; color: var(--accent); text-shadow: var(--party-glow); line-height: 1.05; }
   .pill { display: inline-block; padding: 0.4rem 1rem; border-radius: 999px; background: rgba(255,255,255,0.08); font-weight: 600; }
-  .head { font-family: 'Roboto Condensed', sans-serif; font-weight: 700; font-size: 1.2rem; text-transform: uppercase; margin: 0 0 0.4rem; display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+  .head { font-family: 'Roboto Condensed', sans-serif; font-weight: 700; font-size: 1.2rem; text-transform: uppercase; margin: 0 0 0.4rem; display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding-right: 2.8rem; }
   .head .w { color: var(--accent); }
   .timer { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; margin-bottom: 0.5rem; }
   .timer > div { height: 100%; width: 100%; background: linear-gradient(90deg, var(--party-hot), var(--accent)); transform-origin: left; }
@@ -71,6 +71,8 @@
 <script src="/js/supabase-config.js"></script>
 <script src="/js/auth.js"></script>
 <script src="/js/party.js"></script>
+<script>window.GAMESHOW_NO_FILES = true;</script>
+<script src="/js/party-gameshow.js"></script>
 <script src="/js/games/bingo.js"></script>
 <script src="/js/games/buzz.js"></script>
 <script src="/js/games/bluff.js"></script>
@@ -235,7 +237,7 @@ function guesserUI(s, drawerName, me) {
 function onFeedback(m) {
   if (m.pid !== pid) return;
   const fb = $('fb');
-  if (m.kind === 'ok') { PartyFX.confetti(100, false); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); if (fb) { fb.className = 'fb ok'; fb.textContent = `✅ Rätt! +${m.pts} poäng`; } const f = $('gf'); if (f) f.remove(); }
+  if (m.kind === 'ok') { PartyFX.confetti(100, false); api.sound('correct'); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); if (fb) { fb.className = 'fb ok'; fb.textContent = `✅ Rätt! +${m.pts} poäng`; } const f = $('gf'); if (f) f.remove(); }
   else if (m.kind === 'near' && fb) { fb.className = 'fb near'; fb.textContent = '🔥 Väldigt nära!'; if (navigator.vibrate) navigator.vibrate(40); }
 }
 
@@ -245,6 +247,15 @@ const GAME_NAMES = Object.assign({ draw: '🎨 Ritleken', mime: '🎭 Mimleken' 
 const curPlug = () => (last && PLUGS[last.game]) || null;
 let cleanups = [];
 function runCleanups() { const c = cleanups; cleanups = []; c.forEach(f => { try { f(); } catch (e) {} }); }
+// ljud av/på för jinglarna på mobilen (sparas, samma inställning som Party Modes ljudknapp)
+(function () {
+  const b = document.createElement('button');
+  b.type = 'button'; b.id = 'sndBtn';
+  b.style.cssText = 'position:fixed;top:calc(0.5rem + env(safe-area-inset-top,0px));right:0.5rem;z-index:60;width:2.4rem;height:2.4rem;padding:0;border-radius:50%;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;font-size:1.05rem;line-height:1';
+  const draw = () => { b.textContent = PartyFX.sound ? '🔊' : '🔇'; b.title = PartyFX.sound ? 'Ljud på – tryck för att stänga av' : 'Ljud av – tryck för att slå på'; };
+  b.addEventListener('click', () => { PartyFX.setSound(!PartyFX.sound); try { localStorage.setItem('hv-party-sound', PartyFX.sound ? '1' : '0'); } catch (e) {} draw(); if (PartyFX.sound && window.GameShow) GameShow.sting('tick'); });
+  draw(); document.body.appendChild(b);
+})();
 const api = {
   get pid() { return pid; }, get name() { return name; }, get code() { return code; }, get state() { return last; },
   esc, render, timerBar, $,
@@ -254,6 +265,8 @@ const api = {
   confetti(n, rain) { PartyFX.confetti(n, rain); },
   celebrate() { PartyMedia.celebrate(); },
   vibrate(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} },
+  // personliga jinglar på den här mobilen (js/party-gameshow.js): correct, wrong, buzz, lock, tick, start, win
+  sound(n) { try { if (window.GameShow && PartyFX.sound) GameShow.sting(n); } catch (e) {} },
   store,
 };
 
@@ -320,7 +333,7 @@ function onState(s) {
     const ranked = (s.players || []).slice().sort((a, b) => b.score - a.score);
     const rank = ranked.findIndex(p => p.pid === pid) + 1;
     const won = rank === 1 && (me.score || 0) > 0;
-    if (won) PartyMedia.celebrate(); else if (rank && rank <= 3) PartyFX.confetti(200, true);
+    if (won) { PartyMedia.celebrate(); api.sound('win'); } else if (rank && rank <= 3) PartyFX.confetti(200, true);
     render(`<div class="center"><div class="big">${['🥇', '🥈', '🥉'][rank - 1] || '🎸'}</div><h1>${won ? 'Du vann!' : rank ? 'Plats ' + rank : 'Slut!'}</h1>
       <span class="pill">${me.score || 0} poäng · ${ranked.length} spelare</span>
       <p>Vinnare: <b style="color:var(--accent)">${esc(ranked[0] ? ranked[0].name : '')}</b></p>${partyEndButtons()}</div>`);

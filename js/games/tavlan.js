@@ -187,7 +187,7 @@
           <button type="button" class="buzzer" id="bz" ${s.phase !== 'buzz' || lockedMe ? 'disabled' : ''}>${lockedMe ? '🔒' : s.phase === 'read' ? '…' : 'BUZZ!'}</button>
           <p>${lockedMe ? 'Du svarade fel – utelåst på den här frågan.' : s.phase === 'read' ? 'Läs frågan – buzzern öppnar strax' : 'Tryck när du vet!'}</p></div>`);
         const b = A.$('bz');
-        if (s.phase === 'buzz' && !lockedMe) b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.disabled) return; b.disabled = true; b.classList.add('hit'); b.textContent = '⏳'; A.send('buzz', {}); A.vibrate(60); });
+        if (s.phase === 'buzz' && !lockedMe) b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.disabled) return; b.disabled = true; b.classList.add('hit'); b.textContent = '⏳'; A.send('buzz', {}); A.vibrate(60); if (A.sound) A.sound('buzz'); });
         return;
       }
       if (s.phase === 'answer') {
@@ -202,10 +202,10 @@
         const mine = s.winner === A.pid;
         A.render(head + qbox + `<div class="center" style="min-height:36dvh"><div class="big">${mine ? '✅' : (s.locked || []).includes(A.pid) ? '❌' : '💡'}</div>
           <p>Rätt svar</p><div class="word">${A.esc(s.correct)}</div>${mine ? `<span class="pill">+${s.q.v} – du väljer nästa!</span>` : ''}</div>`);
-        if (mine) { A.confetti(90, false); A.vibrate([60, 40, 60]); }
+        if (mine) { A.confetti(90, false); A.vibrate([60, 40, 60]); if (A.sound) A.sound('correct'); }
       }
     }
-    function onMsg(m, A) { if (m.k === 'res' && m.pid === A.pid && !m.ok) A.vibrate(300); }
+    function onMsg(m, A) { if (m.k === 'res' && m.pid === A.pid && !m.ok) { A.vibrate(300); if (A.sound) A.sound('wrong'); } }
     return { key, render, onMsg };
   })();
 

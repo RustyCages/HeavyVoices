@@ -189,11 +189,12 @@
       const inSeat = s.seat === A.pid;
       const head = `<div class="head"><span>💰 Miljonärsstegen</span><span class="w">${(me.score || 0).toLocaleString('sv-SE')} p</span></div>`;
       if (s.phase === 'load') { A.render(head + '<div class="center"><div class="spin"></div><p>Frågorna laddas…</p></div>'); return; }
-      if (s.phase === 'intro') { A.render(head + `<div class="center"><div class="big">💺</div><h1>${inSeat ? 'Din tur i heta stolen!' : A.esc(name(s.seat))}</h1><p>${inSeat ? '15 frågor till miljonen. Lycka till!' : 'sitter i heta stolen – du är publik.'}</p></div>`); if (inSeat) A.vibrate([80, 60, 80]); return; }
+      if (s.phase === 'intro') { A.render(head + `<div class="center"><div class="big">💺</div><h1>${inSeat ? 'Din tur i heta stolen!' : A.esc(name(s.seat))}</h1><p>${inSeat ? '15 frågor till miljonen. Lycka till!' : 'sitter i heta stolen – du är publik.'}</p></div>`); if (inSeat) { A.vibrate([80, 60, 80]); if (A.sound) A.sound('start'); } return; }
       if (s.phase === 'over') {
         A.render(head + `<div class="center"><div class="big">${s.how === 'win' ? '🏆' : s.how === 'stop' ? '🛑' : '❌'}</div><h1>${inSeat ? (s.how === 'win' ? 'Miljonär!' : 'Du vann') : A.esc(name(s.seat))}</h1>
           <span class="pill">${s.won.toLocaleString('sv-SE')} kr</span>${s.how === 'wrong' ? `<p>Rätt svar: <b style="color:var(--accent)">${A.esc(s.correct)}</b></p>` : ''}</div>`);
         if (inSeat && s.won) A.confetti(s.how === 'win' ? 250 : 90, s.how === 'win');
+        if (inSeat && s.how === 'win') if (A.sound) A.sound('win');
         return;
       }
       if (!s.q) return;
@@ -213,7 +214,7 @@
             const i = +b.dataset.i;
             if (armed !== i) { armed = i; document.querySelectorAll('.mj-seat button').forEach(x => x.classList.toggle('arm', x === b)); b.querySelector('.ltr').textContent = '?'; A.vibrate(15);
               const note = document.getElementById('mjNote'); if (note) note.textContent = 'Tryck igen för att låsa svaret'; return; }
-            A.send('ans', { i }); A.vibrate(40);
+            A.send('ans', { i }); A.vibrate(40); if (A.sound) A.sound('lock');
             document.querySelectorAll('.mj-seat button').forEach(x => { x.disabled = true; x.classList.toggle('sel', x === b); });
           }));
           document.querySelector('.mj-seat').insertAdjacentHTML('afterend', '<p id="mjNote" style="text-align:center;margin:0.3rem 0;color:var(--text-muted);font-size:0.9rem">Tryck på ett svar – och en gång till för att låsa det</p>');
@@ -222,7 +223,7 @@
           return;
         }
         A.render(head + amount + qbox + optBtns('', true) + (s.phase === 'lock' ? '<p style="text-align:center">Låst svar … 🥁</p>' : `<p style="text-align:center;font-weight:700;color:${s.ok ? '#4ade80' : '#f87171'}">${s.ok ? '✅ Rätt!' : '❌ Fel'}</p>`));
-        if (s.phase === 'reveal') { if (s.ok) { A.confetti(80, false); A.vibrate([60, 40, 60]); } else A.vibrate(400); }
+        if (s.phase === 'reveal') { if (s.ok) { A.confetti(80, false); A.vibrate([60, 40, 60]); if (A.sound) A.sound('correct'); } else { A.vibrate(400); if (A.sound) A.sound('wrong'); } }
         return;
       }
       // publiken
@@ -237,7 +238,7 @@
       A.render(head + `<p style="text-align:center;margin:0 0 0.4rem;color:var(--text-muted)">💺 ${A.esc(name(s.seat))} · fråga ${s.step + 1} · ${s.amount.toLocaleString('sv-SE')} kr</p>` + qbox + (bars || '')
         + (s.phase === 'q' && !tipped ? `<p style="text-align:center;margin:0 0 0.4rem;color:var(--text-muted)">Tippa för +100 poäng:</p>` + optBtns('mj-tip', false) : optBtns('', true)) + `<div class="center" style="min-height:0;margin-top:0.6rem">${tipLine}</div>`);
       document.querySelectorAll('.mj-tip button[data-i]').forEach(b => b.addEventListener('click', () => { myTip = +b.dataset.i; tipSid = s.sid; A.send('tip', { i: myTip }); A.vibrate(20); document.querySelectorAll('.mj-tip button').forEach(x => { x.disabled = true; x.classList.toggle('sel', x === b); }); }));
-      if (s.phase === 'reveal' && myTip != null && myTip === s.correctIdx) A.vibrate(40);
+      if (s.phase === 'reveal' && myTip != null && myTip === s.correctIdx) { A.vibrate(40); if (A.sound) A.sound('correct'); }
     }
     return { key, render };
   })();

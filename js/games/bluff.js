@@ -155,7 +155,7 @@
         const d = (s.deltas || {})[A.pid] || 0;
         A.render(head + qbox + `<div class="center" style="min-height:40dvh"><p>Rätt svar</p><div class="word">${A.esc(s.truth || '')}</div>
           <span class="pill">${d ? `+${d} poäng 🎉` : 'Inga poäng den här gången'}</span><p>Se storbilden – vem lurade vem?</p></div>`);
-        if (d) A.confetti(80, false);
+        if (d) { A.confetti(80, false); if (A.sound) A.sound('correct'); }
       }
     }
     function onMsg(m, A) {

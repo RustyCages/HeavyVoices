@@ -109,6 +109,7 @@
   const files = {}; let filesP = null;
   function loadFiles() {
     if (filesP) return filesP;
+    if (root.GAMESHOW_NO_FILES) return (filesP = Promise.resolve());   // mobilerna: bara jinglar
     filesP = (async () => {
       const sb = root.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
       if (!sb) return;

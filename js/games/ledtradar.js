@@ -206,14 +206,14 @@
           <button type="submit">🔒 Lås på ${s.pts} poäng</button></form><p style="text-align:center;margin:0.4rem 0 0;color:var(--text-muted);font-size:0.85rem">Du kan bara låsa en gång per resmål.</p>`);
         const inp = A.$('ldG');
         inp.addEventListener('input', () => { draft = inp.value; });
-        A.$('ldF').addEventListener('submit', e => { e.preventDefault(); const g = inp.value.trim(); if (!g) { inp.focus(); return; } draft = g; A.send('lock', { g }); A.vibrate(40); A.render(head + clues + '<div class="center" style="min-height:20dvh"><div class="spin"></div></div>'); });
+        A.$('ldF').addEventListener('submit', e => { e.preventDefault(); const g = inp.value.trim(); if (!g) { inp.focus(); return; } draft = g; A.send('lock', { g }); A.vibrate(40); if (A.sound) A.sound('tick'); A.render(head + clues + '<div class="center" style="min-height:20dvh"><div class="spin"></div></div>'); });
         return;
       }
       if (s.phase === 'reveal') {
         const ok = s.verdict && s.verdict[A.pid];
         A.render(head + `<div class="center"><div class="big">${mine == null ? '🤷' : ok ? '✅' : '❌'}</div><p>Rätt svar</p><div class="word">${A.esc(s.answer)}</div>
           ${mine != null ? `<span class="pill">${ok ? `+${PTS[mine]} poäng` : 'Inga poäng'} – du gissade "${A.esc((s.guesses || {})[A.pid] || '')}"</span>` : '<span class="pill">Du låste inget svar</span>'}</div>`);
-        if (ok) { A.confetti(90, false); A.vibrate([60, 40, 60]); }
+        if (ok) { A.confetti(90, false); A.vibrate([60, 40, 60]); if (A.sound) A.sound('correct'); } else if (mine != null) if (A.sound) A.sound('wrong');
       }
     }
     return { key, render };

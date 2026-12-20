@@ -127,12 +127,12 @@
         <button type="button" class="buzzer" id="bz" ${locked ? 'disabled' : ''}>${locked ? '🔒' : 'BUZZ!'}</button>
         <p>${locked ? 'Fel svar – du är utelåst på den här låten.' : 'Tryck när du vet låten!'}</p></div>`);
       const b = A.$('bz');
-      if (!locked) b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.disabled) return; b.disabled = true; b.classList.add('hit'); b.textContent = '⏳'; A.send('buzz', {}); A.vibrate(60); });
+      if (!locked) b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.disabled) return; b.disabled = true; b.classList.add('hit'); b.textContent = '⏳'; A.send('buzz', {}); A.vibrate(60); if (A.sound) A.sound('buzz'); });
     }
     function onMsg(m, A) {
       if (m.k === 'judge' && m.pid === A.pid) {
-        if (m.v > 0) { A.confetti(120, false); A.vibrate([60, 40, 60]); }
-        else A.vibrate(300);
+        if (m.v > 0) { A.confetti(120, false); A.vibrate([60, 40, 60]); if (A.sound) A.sound('correct'); }
+        else { A.vibrate(300); if (A.sound) A.sound('wrong'); }
         const fb = A.$('bzFb'); if (fb) { fb.className = 'fb ' + (m.v > 0 ? 'ok' : 'near'); fb.textContent = m.v > 0 ? `✅ Rätt! +${m.v}` : `❌ Fel – ${m.v}`; }
       }
     }

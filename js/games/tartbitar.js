@@ -405,7 +405,7 @@
         A.render(head + `<div class="center tb-rollv">${mine}<h1>Din tur!</h1><button type="button" class="tb-rollbtn" id="tbRoll">${die(Math.ceil(Math.random() * 6))}<span>Slå tärningen</span></button><p>Tryck – eller skaka mobilen</p></div>`);
         A.vibrate([80, 60, 80]);
         let sent = false;
-        const doRoll = () => { if (sent) return; sent = true; A.$('tbRoll').disabled = true; A.$('tbRoll').classList.add('rolling'); A.send('roll', {}); A.vibrate(40); };
+        const doRoll = () => { if (sent) return; sent = true; A.$('tbRoll').disabled = true; A.$('tbRoll').classList.add('rolling'); A.send('roll', {}); A.vibrate(40); if (A.sound) A.sound('tick'); };
         A.$('tbRoll').addEventListener('click', doRoll);
         // skaka för att slå (Android; på iPhone krävs tillstånd, så där räcker knappen)
         if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission !== 'function') {
@@ -455,8 +455,8 @@
           : myTurn ? (s.ok ? (s.wedge ? 'Tårtbiten är din!' : 'Rätt – slå igen!') : 'Fel svar') : `${A.esc(name(s.cur))} svarade ${s.ok ? 'rätt' : 'fel'}`;
         const tipTxt = !myTurn && myTip != null && !s.q.oral ? (myTip === s.correctIdx ? '<span class="pill">🤞 Ditt tips var rätt: +5</span>' : '<span class="pill">Ditt tips var fel</span>') : '';
         A.render(head + `<div class="center">${mine}<div class="big">${big}</div><h1>${line}</h1><p>Rätt svar: <b style="color:var(--accent)">${A.esc(s.correct)}</b></p>${tipTxt}</div>`);
-        if (myTurn && s.ok) { A.confetti(s.wedge || s.winner ? 160 : 70, false); A.vibrate([60, 40, 60]); } else if (myTurn) A.vibrate(250);
-        if (!myTurn && myTip != null && myTip === s.correctIdx) A.vibrate(40);
+        if (myTurn && s.ok) { A.confetti(s.wedge || s.winner ? 160 : 70, false); A.vibrate([60, 40, 60]); if (A.sound) A.sound(s.winner ? 'win' : 'correct'); } else if (myTurn) { A.vibrate(250); if (A.sound) A.sound('wrong'); }
+        if (!myTurn && myTip != null && myTip === s.correctIdx) { A.vibrate(40); if (A.sound) A.sound('correct'); }
         return;
       }
       // väntar på någon annan

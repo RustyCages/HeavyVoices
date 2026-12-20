@@ -207,8 +207,8 @@
       if (m.k !== 'bingo' || m.pid !== A.pid) return;
       const fb = A.$('bnFb'); if (!fb) return;
       fb.dataset.lock = '1'; setTimeout(() => { delete fb.dataset.lock; }, 5000);
-      if (m.ok) { fb.className = 'fb ok'; fb.textContent = `🏆 BINGO! Du kom ${m.place}:a · +${m.pts} poäng`; A.celebrate(); A.vibrate([80, 40, 80, 40, 200]); }
-      else { fb.className = 'fb near'; fb.textContent = '❌ Falskt bingo – minst en låt på raden har inte spelats än.'; A.vibrate(300); const c = A.$('bnCard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } }
+      if (m.ok) { fb.className = 'fb ok'; fb.textContent = `🏆 BINGO! Du kom ${m.place}:a · +${m.pts} poäng`; A.celebrate(); A.vibrate([80, 40, 80, 40, 200]); if (A.sound) A.sound('win'); }
+      else { fb.className = 'fb near'; fb.textContent = '❌ Falskt bingo – minst en låt på raden har inte spelats än.'; A.vibrate(300); if (A.sound) A.sound('wrong'); const c = A.$('bnCard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } }
       upd(A.state, A);
     }
     return { key, render, update: (s, me, A) => upd(s, A), onMsg };

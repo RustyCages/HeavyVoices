@@ -76,7 +76,7 @@
 <div class="container">
   <!-- meny -->
   <section id="menu">
-    <div class="party-top"><a href="/medlem/party.html" class="back-btn">&larr; Party</a><button type="button" class="btn-outline bs-btn" data-bigscreen>📺 Storbild</button></div>
+    <div class="party-top"><a href="/medlem/party.html" class="back-btn">&larr; Party</a><button type="button" class="btn-outline voice-btn"></button><button type="button" class="btn-outline bs-btn" data-bigscreen>📺 Storbild</button></div>
     <h1 class="party-title">Mobil<span class="hot">spel</span></h1>
     <form class="join-box" id="joinBox" autocomplete="off">
       <div class="jb-text"><b>📱 Delta i ett spel</b><span>Har någon redan startat? Skriv koden som visas under QR-koden.</span></div>
@@ -99,7 +99,7 @@
 
   <!-- lobby -->
   <section id="lobby" hidden>
-    <div class="party-top"><button type="button" class="btn-outline" id="lobbyCancel">✕ Avbryt</button><span class="text-muted" id="lobbyGame"></span><button type="button" class="btn-outline bs-btn" data-bigscreen>📺 Storbild</button></div>
+    <div class="party-top"><button type="button" class="btn-outline" id="lobbyCancel">✕ Avbryt</button><span class="text-muted" id="lobbyGame"></span><button type="button" class="btn-outline voice-btn"></button><button type="button" class="btn-outline bs-btn" data-bigscreen>📺 Storbild</button></div>
     <div class="lobby">
       <div class="qr" id="qr"></div>
       <div>
@@ -164,6 +164,7 @@
 <script src="/js/party-quiz-questions.js"></script>
 <script src="/js/party-music.js"></script>
 <script src="/js/party-gameshow.js"></script>
+<script src="/js/party-voice.js"></script>
 <script src="/js/games/bingo.js"></script>
 <script src="/js/games/buzz.js"></script>
 <script src="/js/games/bluff.js"></script>
@@ -232,6 +233,10 @@ $('joinBox').addEventListener('submit', e => {
   location.href = '/spel.html?kod=' + c;
 });
 $('joinInput').addEventListener('input', () => { const i = $('joinInput'); i.value = i.value.replace(/\D/g, '').slice(0, 4); $('joinBox').classList.remove('err'); });
+// programledarröst (js/party-voice.js)
+document.querySelectorAll('.voice-btn').forEach(b => Voice.button(b));
+const say = (t, o) => { if (window.Voice) return Voice.say(t, o); };
+const spell = c => String(c).split('').join(' ');      // "1234" läses "1 2 3 4"
 const jingle = n => { if (window.GameShow && GameShow.playing) GameShow.sting(n); };
 let game = 'draw', rounds = 1, turnSec = 80, optv = {};
 
@@ -297,6 +302,7 @@ const pname = pid => (players.get(pid) || {}).name || '?';
 
 function closeRoom() {
   clearInterval(beat); beat = null; cancelAnimationFrame(timerRaf); clearTimeout(nextTimer);
+  if (window.Voice) Voice.stop();
   if (rt) { try { rt.send({ type: 'broadcast', event: 'state', payload: { phase: 'closed' } }); } catch (e) {} supabaseClient.removeChannel(rt); }
   rt = null; phase = 'idle';
   const p = plug(); if (p && p.host.stop) p.host.stop();
@@ -326,6 +332,7 @@ function openRoom() {
   document.querySelectorAll('.gcode').forEach(el => el.textContent = code);
   const p = plug(); if (p && p.host.lobby) p.host.lobby(gameOpts(), H);
   renderLobby(); show('lobby');
+  say(`Välkommen till ${GAMES[game].name}! ${GAMES[game].about || GAMES[game].desc || ''} Skanna QR-koden, eller gå till Party Mode och skriv koden ${spell(code)}.`, { interrupt: true });
 }
 function syncPresence() {
   const st = rt.presenceState();
@@ -395,7 +402,7 @@ function startGame() {
   players.forEach(p => { p.score = 0; });
   order = order.filter(pid => (players.get(pid) || {}).on);
   const pl = plug();
-  if (pl) { phase = 'play'; turn = 0; drawer = null; show('g-' + game); H.el.innerHTML = ''; pl.host.start(gameOpts(), H); sendState(); return; }
+  if (pl) { phase = 'play'; turn = 0; drawer = null; show('g-' + game); H.el.innerHTML = ''; say('Nu kör vi!', { interrupt: true }); pl.host.start(gameOpts(), H); sendState(); return; }
   totalTurns = rounds * order.length; turn = 0;
   $('drawInfo').textContent = $('mimeInfo').textContent = `Kod ${code}`;
   nextTurn();
@@ -412,6 +419,7 @@ function nextTurn() {
   if (game === 'draw') {
     show('draw'); clearCanvas();
     phase = 'choose'; choices = pickWords(wordList(), 3);
+    say(`${pname(drawer)}, din tur att rita! Välj ett ord på mobilen.`, { interrupt: true });
     $('drawWho').innerHTML = `🎨 <span style="color:var(--accent)">${esc(pname(drawer))}</span> ritar`;
     $('hint').textContent = '';
     overlay(`<div><div class="big">${esc(pname(drawer))}</div><p>väljer ett ord på sin mobil…</p></div>`);
@@ -420,6 +428,7 @@ function nextTurn() {
   } else {
     show('mime');
     phase = 'mime'; word = pickWords(wordList(), 1)[0]; usedWords.add(word);
+    say(`${pname(drawer)}, din tur att mima! Ordet syns på din mobil.`, { interrupt: true });
     renderMime();
     startTimer(turnSec * 1000, endTurn);
   }
@@ -432,6 +441,8 @@ function finish() {
   const ranked = [...players.values()].sort((a, b) => b.score - a.score);
   const top = ranked.filter(p => p.score === ranked[0].score && p.score > 0);
   $('winner').textContent = top.length ? `🏆 ${top.map(p => p.name).join(' & ')} vinner!` : 'Tack för att ni spelade!';
+  if (window.Voice) Voice.stop();
+  say(top.length ? `Och vinnaren är ${top.map(p => p.name).join(' och ')}, med ${top[0].score} poäng! Grattis!` : 'Tack för att ni spelade!');
   $('podium').innerHTML = ranked.map((p, i) => `<div><span>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${esc(p.name)}</span><b>${p.score}</b></div>`).join('');
   show('result'); sendState();
   PartyMedia.celebrate();
@@ -501,7 +512,7 @@ function onGuess(m) {
     const d = players.get(drawer); if (d) d.score += 25;
     addFeed(`<span class="ok">✅ <b>${esc(p.name)}</b> gissade rätt! +${pts}</span>`);
     rt.send({ type: 'broadcast', event: 'feedback', payload: { pid: m.pid, kind: 'ok', pts } });
-    PartyFX.confetti(60, false); jingle('correct');
+    PartyFX.confetti(60, false); jingle('correct'); say(`${pname(m.pid)} gissade rätt!`);
     renderBoards(); sendState();
     const guessers = online().filter(x => x.pid !== drawer);
     if (guessers.every(x => correct.has(x.pid))) setTimeout(endTurn, 900);
@@ -526,6 +537,7 @@ function endTurn() {
   if (!(phase === 'draw' || phase === 'choose' || phase === 'mime')) return;
   cancelAnimationFrame(timerRaf);
   phase = 'reveal'; jingle('timeup');
+  if (word) say(`Tiden är ute! Ordet var ${word}.`, { interrupt: true });
   if (game === 'draw') {
     overlay(`<div><p>Ordet var</p><div class="big">${esc(word || '–')}</div><p>${correct.size} av ${online().filter(x => x.pid !== drawer).length} gissade rätt</p></div>`);
     $('hint').textContent = (word || '').toUpperCase();
@@ -552,7 +564,7 @@ function award(pid) {
   if (phase !== 'mime') return;
   const p = players.get(pid), d = players.get(drawer);
   if (p) p.score += 100; if (d) d.score += 50;
-  PartyFX.confetti(70, false); jingle('correct');
+  PartyFX.confetti(70, false); jingle('correct'); say(`Rätt, ${pname(pid)}!`, { interrupt: true });
   toast(`✅ ${pname(pid)} gissade "${word}"!`, 2500);
   // nytt ord till samma mimare så länge tiden räcker
   word = pickWords(wordList(), 1)[0]; usedWords.add(word);
@@ -570,6 +582,8 @@ const H = {
   get players() { return players; }, get order() { return order; }, get code() { return code; },
   get el() { return document.querySelector('#g-' + game + ' .gbody'); },
   online, pname, esc, toast, shuffle,
+  // programledarröst: H.say(text, { interrupt }), H.prefetch(text | [texts]), H.hush()
+  say(t, o) { return say(t, o); }, prefetch(t) { if (window.Voice) Voice.prefetch(t); }, hush() { if (window.Voice) Voice.stop(); },
   sendState, finish,
   msg(payload) { if (rt) rt.send({ type: 'broadcast', event: 'msg', payload }); },
   confetti(n, rain) { PartyFX.confetti(n, rain); },

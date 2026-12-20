@@ -74,6 +74,7 @@
 
   // ---------- storbilden ----------
   const host = (() => {
+    const say = (t, o) => { if (H && H.say) H.say(t, o); };
     let H, o, phase = 'load', sid = 0, stopped = false, dests = [], di = -1, dest = null, level = 0, locks = new Map(), verdict = new Map();
     let tm = null, nextT = null, loading = null, audio = null;
     const el = id => document.getElementById(id);
@@ -116,7 +117,7 @@
       di++;
       if (di >= dests.length) { H.finish(); return; }
       dest = dests[di]; level = 0; locks = new Map(); verdict = new Map();
-      go('intro'); GS('whistle');
+      go('intro'); GS('whistle'); say(`Resmål ${di + 1}. ${dest.intro.replace(/^\S+\s/, '')}`, { interrupt: true });
       nextT = setTimeout(() => showLevel(0), 3500);
     }
     function showLevel(l) {
@@ -124,7 +125,7 @@
       level = l;
       if (l === PTS.length - 1 && dest.clip && o.clip !== false) { stopClip(); audio = new Audio(dest.clip); audio.volume = 0.8; audio.play().catch(() => {}); if (window.GameShow) GameShow.duck(true); }
       tm = H.timer((o.time || 25) * 1000, f => { const b = el('ldTimer'); if (b) b.style.transform = `scaleX(${f})`; }, () => { if (level < PTS.length - 1) showLevel(level + 1); else reveal(); });
-      go('clue'); GS('next');
+      go('clue'); GS('next'); say(`För ${PTS[l]} poäng: ${dest.clues[l]}`, { interrupt: true });
     }
     function allLocked() { const on = H.online(); return on.length && on.every(p => locks.has(p.pid)); }
     function onAct(m) {
@@ -143,6 +144,7 @@
       const anyOk = [...verdict.values()].some(Boolean);
       if (anyOk) H.confetti(80, false);
       GS(anyOk ? 'correct' : 'reveal');
+      { const winners = [...verdict.entries()].filter(([, ok]) => ok).map(([pid]) => H.pname(pid)); say(`Rätt svar: ${dest.answer}. ` + (winners.length ? `Rätt gissat av ${winners.join(', ')}.` : 'Ingen gissade rätt.'), { interrupt: true }); }
       if (dest.clip && !audio && o.clip !== false) { audio = new Audio(dest.clip); audio.play().catch(() => {}); if (window.GameShow) GameShow.duck(true); }
     }
     function score(sign) { verdict.forEach((ok, pid) => { if (ok) { const p = H.players.get(pid); if (p) p.score += sign * PTS[locks.get(pid).lvl]; } }); }

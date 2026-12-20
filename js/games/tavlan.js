@@ -10,6 +10,7 @@
   const GS = n => { if (window.GameShow && GameShow.playing) GameShow.sting(n); };   // TV-leksjinglar (js/party-gameshow.js)
 
   const host = (() => {
+    const say = (t, o) => { if (H && H.say) H.say(t, o); };
     let H, o, pool = null, poolKey = '', cats = [], tiles = [], chooser = null, phase = 'load', sid = 0;
     let cur = null, buzzer = null, locked = new Set(), opts = null, correctIdx = -1, answered = null, result = null;
     let tm = null, nextT = null, stopped = false, note = '', showAns = false;
@@ -61,6 +62,7 @@
         opts = all; correctIdx = all.indexOf(q.correct);
       } else { opts = null; correctIdx = -1; }
       go('read'); GS('next');
+      say(`${cats[t.ci].name} för ${t.v}. ${q.q}`, { interrupt: true });
       nextT = setTimeout(openBuzz, READ_MS);
     }
     function openBuzz() {
@@ -89,7 +91,7 @@
       if (ok) {
         if (p) p.score += v;
         chooser = buzzer; result = { ok: true, pid: buzzer, v };
-        H.msg({ k: 'res', pid: buzzer, ok: true, v }); H.confetti(80, false); GS('correct');
+        H.msg({ k: 'res', pid: buzzer, ok: true, v }); H.confetti(80, false); GS('correct'); say(`Rätt, ${H.pname(buzzer)}! ${v} poäng.`, { interrupt: true });
         go('reveal'); nextT = setTimeout(next, 4500);
       } else {
         if (p) p.score -= v;
@@ -100,7 +102,7 @@
         openBuzz();
       }
     }
-    function reveal() { clear(); result = result || { ok: false, none: !locked.size }; GS('timeup'); go('reveal'); nextT = setTimeout(next, 5000); }
+    function reveal() { clear(); result = result || { ok: false, none: !locked.size }; GS('timeup'); if (cur && cur.q) say(`Rätt svar: ${cur.q.correct}.`, { interrupt: true }); go('reveal'); nextT = setTimeout(next, 5000); }
     function next() {
       clear(); cur = null; result = null;
       if (!left().length) { H.finish(); return; }

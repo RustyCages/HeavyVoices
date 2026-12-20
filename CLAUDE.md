@@ -77,6 +77,10 @@ Supabase-projekt: `scfudeyozwedohujsoua` ("heavy-voices").
 - Information: `admin/info.html` och `medlem/info.html` (tabell `choir_info`, kolumnen `upcoming` för "På gång").
 - Partyläget: `medlem/party*.html`, `js/party.js`, tabellerna `party_settings` och `party_videos`.
 
+**Party Mode-ljud**
+- `js/party-gameshow.js`: TV-leksmusik (syntad eller uppladdad i `party/gameshow-*`) och jinglar. Mobilerna spelar bara jinglar (`A.sound(namn)`).
+- `js/party-voice.js` + Edge Function `tts`: programledarröst (Azure Speech, secrets `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`). Ljudet sparas i `heavy-voices-stems/party/tts/`. Utan nyckel: webbläsarens röst. Spelen använder `H.say(text)`.
+
 **Nödstopp (killswitch)**
 - Admin → "🚨 Nödstopp" stänger sajten (tabell `site_status`, en rad). `is_approved_member()`/`is_song_editor()` släpper då bara in admin, `r2-files` likaså.
 - `functions/_middleware.js` (Cloudflare Pages Function) visar `stangd.html` (503) för alla sidor utom inloggning och `/admin/`. `_routes.json` håller bilder/skript utanför funktionen.

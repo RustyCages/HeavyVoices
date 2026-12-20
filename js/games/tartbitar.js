@@ -127,6 +127,7 @@
 
   // ---------- storbilden ----------
   const host = (() => {
+    const say = (t, o) => { if (H && H.say) H.say(t, o); };
     let H, o, pool = null, poolKey = '', cats = [], pieces = new Map(), order = [], cur = null, phase = 'load', sid = 0, roll = 0;
     let dests = new Map(), q = null, qi = 0, qKind = 'normal', qOpts = null, qCorrect = -1, qOral = false, answered = null, result = null, picker = null;
     let tips = new Map(), tm = null, nextT = null, stopped = false, startedAt = 0, winner = null, timeUp = false, rollAnim = null, walkT = null, lastNote = '';
@@ -185,6 +186,7 @@
       cur = onlineOrder()[0] || null;
       if (!cur) { H.finish(); return; }
       go('roll');
+      say(`${H.pname(cur)} börjar. Slå tärningen!`);
     }
     function go(p) { phase = p; sid++; render(); H.sendState(); }
     function pl(pid) { return H.players.get(pid); }
@@ -198,6 +200,7 @@
       roll = 0; dests = new Map(); q = null; result = null;
       go('roll');
       H.msg({ k: 'turn', pid: cur });
+      say(`${H.pname(cur)}, din tur. Slå tärningen!`, { interrupt: true });
     }
     function checkTime() {
       if (!o.limit || timeUp) return false;
@@ -234,14 +237,14 @@
     }
     function land(node) {
       const t = info(node), me = pieces.get(cur);
-      if (t.type === 'again') { H.toast(`🎲 ${H.pname(cur)} slår igen!`, 2200); go('roll'); return; }
+      if (t.type === 'again') { H.toast(`🎲 ${H.pname(cur)} slår igen!`, 2200); go('roll'); say('Slå igen!'); return; }
       if (t.type === 'hub') {
         if (me.w.size >= needN()) {
           const ord = onlineOrder(), i = ord.indexOf(cur);
           picker = ord.length > 1 ? ord[(i + 1) % ord.length] : cur;      // nästa spelare väljer kategori
-          qKind = 'final'; go('pickcat'); return;
+          qKind = 'final'; go('pickcat'); say(`Slutfrågan! ${H.pname(picker)} väljer kategori åt ${H.pname(cur)}.`, { interrupt: true }); return;
         }
-        picker = cur; qKind = 'hub'; go('pickcat'); return;
+        picker = cur; qKind = 'hub'; go('pickcat'); say(`Mitten! ${H.pname(cur)} väljer kategori.`); return;
       }
       ask(t.cat, t.type === 'hq' ? 'hq' : 'normal');
     }
@@ -260,6 +263,7 @@
         tm = H.timer(30000, f => { const b = el('tbTimer'); if (b) b.style.transform = `scaleX(${f})`; }, () => answer(null));
       } else { qOpts = null; qCorrect = -1; }
       go('question');
+      say(`${cats[ci].name}${kind === 'hq' ? ', om tårtbiten' : ''}. ${q.q}`, { interrupt: true });
     }
     function answer(i) {
       if (phase !== 'question' || qOral) return;
@@ -280,6 +284,7 @@
       H.msg({ k: 'res', pid: cur, ok, wedge });
       if (ok) H.confetti(wedge || winner ? 160 : 60, false);
       go('result');
+      say(winner ? `Rätt! ${H.pname(cur)} vinner Tårtbitarna!` : ok ? (wedge ? `Rätt! ${H.pname(cur)} tar tårtbiten i ${cats[qi].name}.` : 'Rätt! Slå igen.') : `Tyvärr. Rätt svar är ${q.correct}.`, { interrupt: true });
       if (winner) { nextT = setTimeout(() => H.finish(), 5000); return; }
       if (wedge && result.all) H.toast(`🥧 ${H.pname(cur)} har alla tårtbitar – nu in till mitten!`, 5000);
       nextT = setTimeout(() => { if (checkTime()) return; if (ok) { roll = 0; q = null; result = null; go('roll'); H.msg({ k: 'turn', pid: cur }); } else nextTurn(); }, wedge ? 5000 : 4000);

@@ -47,6 +47,7 @@
       phase = 'write';
       el('blNum').textContent = `Fråga ${num} av ${o.rounds}`;
       el('blQ').textContent = q.text;
+      if (H.say) H.say(`Fråga ${num}. ${q.text} Hitta på ett trovärdigt svar på mobilen!`, { interrupt: true });
       el('blMain').innerHTML = `<p class="gsub">✍️ Skriv ett påhittat svar på mobilen – så trovärdigt att de andra går på det!</p><div class="chips" id="blDone"></div>`;
       renderDone();
       timer(o.write * 1000, toVote);
@@ -90,6 +91,7 @@
       el('blMain').innerHTML = `<div class="opts">${options.map((x, i) => `<div class="opt"><span class="ltr">${'ABCDEFGHIJKLMNOP'[i]}</span>${H.esc(x.text)}</div>`).join('')}</div>
         <p class="gsub">🗳️ Rösta på mobilen – vilket svar är det riktiga?</p><div class="chips" id="blDone"></div>`;
       renderDone();
+      if (H.say) H.say('Rösta nu! ' + options.map((x, i) => `${'ABCDEFGHIJKLMNOP'[i]}: ${x.text}.`).join(' '), { interrupt: true });
       timer(o.vote * 1000, toReveal);
       board(); H.sendState();
     }
@@ -109,6 +111,7 @@
           <div class="voters">${voters(x.id).map(n => `<span>${H.esc(n)}</span>`).join('') || '<span class="none">ingen</span>'}</div></div>`).join('')}</div>
         ${q.fact ? `<p class="gsub">${H.esc(q.fact)}</p>` : ''}`;
       board(p => deltas[p.pid] ? { cls: 'ok', icon: '+' + deltas[p.pid] } : {});
+      { const truth = options.find(x => x.truth); if (H.say && truth) H.say(`Rätt svar är: ${truth.text}.`, { interrupt: true }); }
       const fooled = [...votes.values()].filter(id => id !== 'T' && !id.startsWith('H')).length;
       if (fooled) H.confetti(60, false);
       H.sendState();

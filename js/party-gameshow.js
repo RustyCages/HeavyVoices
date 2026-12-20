@@ -188,8 +188,10 @@
     g.gain.setTargetAtTime(0.0001, ctx.currentTime, ms / 4000);
     setTimeout(() => { try { g.disconnect(); } catch (e) {} }, ms + 600);
   }
-  function duck(on) {
-    ducked = !!on;
+  const duckers = new Set();     // flera kan sänka samtidigt (låtklipp, programledarröst)
+  function duck(on, src = 'clip') {
+    if (on) duckers.add(src); else duckers.delete(src);
+    ducked = duckers.size > 0; on = ducked;
     if (ctx && bedGain) bedGain.gain.setTargetAtTime(on ? 0.12 : bedVol, ctx.currentTime, 0.25);
     if (ctx && track) track.gain.gain.setTargetAtTime(on ? 0.15 : 0.7, ctx.currentTime, 0.25);
   }

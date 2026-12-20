@@ -6,11 +6,13 @@
   const LADDER = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
   const SAFE = [4, 9];                       // index (fråga 5 och 10)
   const AUD_MS = 15000;
+  const kr = n => n.toLocaleString('sv-SE').replace(/\u00a0/g, ' ') + ' kronor';
   const GS = n => { if (window.GameShow && GameShow.playing) GameShow.sting(n); };   // TV-leksjinglar (js/party-gameshow.js)
   const fmt = n => n.toLocaleString('sv-SE') + ' kr';
   const diffFor = i => i < 5 ? 'easy' : i < 10 ? 'medium' : 'hard';
 
   const host = (() => {
+    const say = (t, o) => { if (H && H.say) H.say(t, o); };
     let H, o, pool = null, poolKey = '', cats = [], phase = 'load', sid = 0, stopped = false, note = '';
     let seat = null, played = new Set(), step = 0, q = null, opts = [], correctIdx = -1, hidden = [], picked = null;
     let life = {}, aud = null, audVotes = new Map(), tips = new Map(), tm = null, nextT = null, result = null, rounds = 0;
@@ -50,6 +52,7 @@
       played.add(seat); rounds++;
       step = 0; life = { fifty: true, aud: true, swap: true }; result = null;
       go('intro'); GS('start'); if (window.GameShow) GameShow.level(0);
+      say(`Välkommen till heta stolen, ${H.pname(seat)}! Femton frågor till en miljon.`, { interrupt: true });
       nextT = setTimeout(ask, 3500);
     }
     function takeQ(exceptId) {
@@ -68,20 +71,21 @@
       all = q.keepOrder ? all.sort((a, b) => (parseFloat(a) - parseFloat(b)) || String(a).localeCompare(b)) : H.shuffle(all);
       opts = all; correctIdx = all.indexOf(q.correct); hidden = []; picked = null; aud = null; audVotes = new Map(); tips = new Map();
       go('q'); GS('next'); if (window.GameShow) GameShow.level(step / 14);
+      say(`Fråga ${step + 1}, för ${kr(LADDER[step])}. ${q.q} ` + opts.map((o, i) => `${'ABCD'[i]}: ${o}.`).join(' '), { interrupt: true });
     }
     function lockIn(i) {
       if (phase !== 'q' || hidden.includes(i)) return;
-      picked = i; go('lock'); GS('lock');
+      picked = i; go('lock'); GS('lock'); say(`${'ABCD'[i]}. Låst svar.`, { interrupt: true });
       nextT = setTimeout(() => {
         const ok = picked === correctIdx;
         tips.forEach((t, pid) => { if (pid !== seat && t === correctIdx) { const p = H.players.get(pid); if (p) p.score += 100; } });
         if (ok) {
           H.confetti(step >= 9 ? 160 : 70, false);
-          result = { ok: true }; GS(step === LADDER.length - 1 ? 'win' : 'correct');
+          result = { ok: true }; GS(step === LADDER.length - 1 ? 'win' : 'correct'); say(step === LADDER.length - 1 ? 'Rätt! Du är miljonär!' : `Rätt svar! ${kr(LADDER[step])}.`, { interrupt: true });
           go('reveal');
           if (step === LADDER.length - 1) { nextT = setTimeout(() => endSeat('win'), 3500); return; }
           nextT = setTimeout(() => { step++; ask(); }, 3500);
-        } else { result = { ok: false }; GS('wrong'); go('reveal'); nextT = setTimeout(() => endSeat('wrong'), 4500); }
+        } else { result = { ok: false }; GS('wrong'); say(`Tyvärr. Rätt svar var ${q.correct}.`, { interrupt: true }); go('reveal'); nextT = setTimeout(() => endSeat('wrong'), 4500); }
       }, step >= 4 ? 3000 : 1600);   // spänning
     }
     function endSeat(how) {
@@ -95,6 +99,7 @@
       H.msg({ k: 'end', pid: seat, how, won });
       if (how === 'win') H.confetti(300, true);
       go('over');
+      if (how === 'stop') say(`${H.pname(seat)} stannar och tar med sig ${kr(won)}.`); else if (how === 'wrong') say(`${H.pname(seat)} går hem med ${kr(won)}.`);
       nextT = setTimeout(nextSeat, 7000);
     }
     function useLife(k) {
@@ -102,11 +107,11 @@
       life[k] = false;
       if (k === 'fifty') {
         const wrong = opts.map((_, i) => i).filter(i => i !== correctIdx);
-        hidden = H.shuffle(wrong).slice(0, 2); GS('tick');
+        hidden = H.shuffle(wrong).slice(0, 2); GS('tick'); say('Femtio femtio. Två felaktiga svar försvinner.', { interrupt: true });
         H.toast('✂️ 50/50 – två fel svar borta', 2500); render(); H.sendState();
-      } else if (k === 'swap') { H.toast('🔄 Ny fråga', 2000); ask(q.id); }
+      } else if (k === 'swap') { H.toast('🔄 Ny fråga', 2000); say('Vi byter fråga.', { interrupt: true }); ask(q.id); }
       else if (k === 'aud') {
-        aud = { open: true, res: null }; audVotes = new Map(); GS('reveal');
+        aud = { open: true, res: null }; audVotes = new Map(); GS('reveal'); say('Fråga publiken! Rösta på era mobiler.', { interrupt: true });
         tm = H.timer(AUD_MS, f => { const b = el('mjTimer'); if (b) b.style.transform = `scaleX(${f})`; }, closeAud);
         render(); H.sendState();
         if (!H.online().some(p => p.pid !== seat)) closeAud();

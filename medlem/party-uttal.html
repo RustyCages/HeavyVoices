@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uttalslista — Heavy Voices Party Mode</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed&family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/ui-mode.js"></script>
+<style>
+  .uform { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0.5rem; align-items: end; }
+  .uform label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.25rem; }
+  .uform input, .tester input, .filters input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.55rem 0.8rem; font: inherit; }
+  .uform .btns, .tester .btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  @media (max-width: 640px) { .uform { grid-template-columns: 1fr; } }
+  .tester { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
+  .tester .out { grid-column: 1 / -1; font-size: 0.9rem; color: var(--text-muted); min-height: 1.2em; }
+  .tester .out b { color: var(--accent); font-weight: 600; }
+  .filters { display: flex; gap: 0.5rem; align-items: center; margin: 1.2rem 0 0.6rem; flex-wrap: wrap; }
+  .filters input { flex: 1 1 14rem; width: auto; }
+  .ulist { display: grid; gap: 0.35rem; }
+  .urow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 0.6rem; align-items: center; padding: 0.45rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; }
+  .urow .t { font-weight: 600; overflow-wrap: anywhere; }
+  .urow .s { color: var(--accent); overflow-wrap: anywhere; }
+  .urow .arrow { color: var(--text-muted); }
+  .urow .btns { display: flex; gap: 0.3rem; }
+  .urow .btns button { padding: 0.3rem 0.55rem; font-size: 0.85rem; }
+  @media (max-width: 640px) { .urow { grid-template-columns: minmax(0, 1fr) auto; } .urow .arrow { display: none; } .urow .s { grid-column: 1; } .urow .btns { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; } }
+  .danger { color: #f87171 !important; border-color: rgba(248,113,113,0.5) !important; }
+  .top-row { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  #toast { position: fixed; bottom: 1.2rem; right: 1.2rem; background: var(--accent); color: #111317; padding: 0.6rem 1rem; border-radius: 0.6rem; font-weight: 600; display: none; z-index: 50; }
+</style>
+</head>
+<body>
+<header class="site-header site-header--small"><a href="/medlem/" class="site-logo-link" aria-label="Heavy Voices – till startsidan"><picture><source srcset="/icons/logo-text.webp" type="image/webp"><img src="/icons/logo-text.png" alt="Heavy Voices" class="site-logo-text" width="480" height="220"></picture></a></header>
+<div class="container">
+  <div class="top-row">
+    <a href="/medlem/party.html" class="back-btn" id="backLink">&larr; Party</a>
+    <button type="button" class="btn-outline" id="voiceBtn"></button>
+  </div>
+  <h1>Uttalslista</h1>
+  <p class="text-muted">Hur programledarrösten ska säga engelska namn och ord. Skriv namnet som det står i frågorna och hur det ska <b>låta</b>, med svensk stavning – t.ex. <i>Guns N' Roses</i> → <i>gans en råuses</i>. Rösten byter automatiskt innan den läser. Gäller inte engelska frågor, de läses redan med engelsk röst.</p>
+
+  <div class="card">
+    <h3 style="margin-top:0">Testa en mening</h3>
+    <div class="tester">
+      <input id="testIn" placeholder="T.ex. Vem spelade Highway to Hell? AC/DC!" value="Rätt svar är Guns N' Roses med Sweet Child o' Mine.">
+      <div class="btns"><button type="button" id="testBtn">🔊 Lyssna</button></div>
+      <div class="out" id="testOut"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:1rem">
+    <h3 style="margin-top:0" id="formTitle">Lägg till</h3>
+    <form class="uform" id="uform" autocomplete="off">
+      <div><label for="fTerm">Namn eller ord</label><input id="fTerm" maxlength="80" placeholder="Mötley Crüe" required></div>
+      <div><label for="fSay">Säg så här</label><input id="fSay" maxlength="120" placeholder="måtli kru" required></div>
+      <div class="btns"><button type="button" class="btn-outline" id="fTest" title="Lyssna på uttalet">🔊</button><button type="submit" id="fSave">Spara</button><button type="button" class="btn-outline" id="fCancel" hidden>Avbryt</button></div>
+    </form>
+    <p class="error" id="err"></p>
+  </div>
+
+  <div class="filters"><input id="search" type="search" placeholder="Sök i listan…"><span class="text-muted" id="count"></span></div>
+  <div class="ulist" id="list"><p class="text-muted">Laddar…</p></div>
+</div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/party.js"></script>
+<script src="/js/party-gameshow.js"></script>
+<script src="/js/party-voice.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(m, ms = 2500) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms); }
+let rows = [], editing = null;
+
+async function load() {
+  const { data, error } = await supabaseClient.from('party_pronunciations').select('id, term, say').order('term');
+  if (error) { $('list').innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  rows = data || []; render();
+}
+function render() {
+  const q = $('search').value.trim().toLowerCase();
+  const list = rows.filter(r => !q || (r.term + ' ' + r.say).toLowerCase().includes(q));
+  $('count').textContent = `${rows.length} st`;
+  $('list').innerHTML = list.length ? list.map(r => `<div class="urow" data-id="${r.id}">
+      <span class="t">${esc(r.term)}</span><span class="arrow">→</span><span class="s">${esc(r.say)}</span>
+      <span class="btns"><button type="button" class="btn-outline" data-a="play" title="Lyssna">🔊</button><button type="button" class="btn-outline" data-a="edit">Ändra</button><button type="button" class="btn-outline danger" data-a="del" title="Ta bort">✕</button></span></div>`).join('')
+    : `<p class="text-muted">${rows.length ? 'Inget matchar sökningen.' : 'Listan är tom.'}</p>`;
+}
+$('list').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const r = rows.find(x => x.id === b.closest('.urow').dataset.id); if (!r) return;
+  if (b.dataset.a === 'play') Voice.say(r.say, { interrupt: true, raw: true });
+  else if (b.dataset.a === 'edit') { editing = r; $('fTerm').value = r.term; $('fSay').value = r.say; $('formTitle').textContent = 'Ändra'; $('fCancel').hidden = false; $('fSay').focus(); window.scrollTo({ top: $('uform').offsetTop - 120, behavior: 'smooth' }); }
+  else if (b.dataset.a === 'del') {
+    if (!confirm(`Ta bort "${r.term}" ur listan?`)) return;
+    const { error } = await supabaseClient.from('party_pronunciations').delete().eq('id', r.id);
+    if (error) return toast(error.message, 4000);
+    rows = rows.filter(x => x !== r); render(); Voice.reloadLex(); toast('Borttagen');
+  }
+});
+function resetForm() { editing = null; $('uform').reset(); $('formTitle').textContent = 'Lägg till'; $('fCancel').hidden = true; $('err').textContent = ''; }
+$('fCancel').addEventListener('click', resetForm);
+$('fTest').addEventListener('click', () => { const s = $('fSay').value.trim(); if (s) Voice.say(s, { interrupt: true, raw: true }); else $('fSay').focus(); });
+$('uform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const term = $('fTerm').value.trim(), say = $('fSay').value.trim();
+  if (!term || !say) return;
+  const dup = rows.find(r => r.term.toLowerCase() === term.toLowerCase() && r !== editing);
+  if (dup) { $('err').textContent = `"${dup.term}" finns redan – ändra den i listan.`; return; }
+  const res = editing
+    ? await supabaseClient.from('party_pronunciations').update({ term, say }).eq('id', editing.id)
+    : await supabaseClient.from('party_pronunciations').insert({ term, say });
+  if (res.error) { $('err').textContent = res.error.message; return; }
+  toast(editing ? 'Ändrad' : 'Tillagd'); resetForm(); await load(); Voice.reloadLex(); $('fTerm').focus();
+});
+$('search').addEventListener('input', render);
+$('testBtn').addEventListener('click', async () => {
+  const t = $('testIn').value.trim(); if (!t) return;
+  const said = await Voice.applyLex(t);
+  $('testOut').innerHTML = said === t ? 'Inga ord i listan hittades – meningen läses som den står.' : `Rösten läser: <b>${esc(said)}</b>`;
+  Voice.say(t, { interrupt: true });
+});
+
+(async () => {
+  const me = await requireAuth('stamledare');
+  if (!me) return;
+  Voice.button($('voiceBtn'));
+  if (Voice.mode === 'off') Voice.setMode('sofie');
+  $('voiceBtn').textContent = '🗣️ ' + ({ off: 'Av', sofie: 'Sofie', mattias: 'Mattias', hillevi: 'Hillevi' })[Voice.mode];
+  if (new URLSearchParams(location.search).get('from') === 'spel') { $('backLink').href = '/medlem/party-spel.html'; $('backLink').innerHTML = '&larr; Mobilspel'; }
+  await load();
+})();
+</script>
+</body>
+</html>

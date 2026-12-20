@@ -42,7 +42,28 @@
     p.then(u => { if (!u) urls.delete(k); });   // försök igen nästa gång
     return p;
   }
-  function prefetch(t, lang) { if (mode === 'off') return; (Array.isArray(t) ? t : [t]).map(clean).filter(Boolean).forEach(x => fetchUrl(x, lang)); }
+  // ---------- uttalslista (tabell party_pronunciations, medlem/party-uttal.html) ----------
+  // "Guns N' Roses" → "gans en råuses" innan den svenska rösten läser. Gäller inte engelska frågor.
+  let lex = [], lexP = null;
+  const rxEsc = x => x.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+  const apos = x => String(x).replace(/[’‘`´]/g, "'");
+  function loadLex(force) {
+    if (lexP && !force) return lexP;
+    lexP = (async () => {
+      const c = sb(); if (!c) return;
+      try {
+        const { data, error } = await c.from('party_pronunciations').select('term, say');
+        if (error) return;
+        lex = (data || []).filter(r => r.term && r.say).sort((a, b) => b.term.length - a.term.length)
+          .map(r => ({ re: new RegExp('(?<![\\p{L}\\p{N}])' + rxEsc(apos(r.term).trim()) + '(?![\\p{L}\\p{N}])', 'giu'), say: r.say }));
+      } catch (e) {}
+    })();
+    return lexP;
+  }
+  function applyLex(t) { let x = apos(t); lex.forEach(r => { x = x.replace(r.re, r.say); }); return x; }
+  function prepare(t, lang) { return lang === 'en' ? Promise.resolve(t) : loadLex().then(() => applyLex(t)); }
+
+  function prefetch(t, lang) { if (mode === 'off') return; (Array.isArray(t) ? t : [t]).map(clean).filter(Boolean).forEach(x => prepare(x, lang).then(y => fetchUrl(y, lang))); }
 
   // ---------- webbläsarens röst (reserv) ----------
   // Bästa gratisröst: Microsoft Edge har Microsofts neurala röster ("Online (Natural)"), Chrome har Googles,
@@ -135,6 +156,7 @@
     playing = item;
     duck(true);
     try {
+      await item.ready;
       const url = await item.url;
       if (my !== gen) return;
       if (url) {
@@ -153,7 +175,11 @@
     const t = clean(text);
     if (!t || mode === 'off' || !soundOn()) return Promise.resolve();
     if (opts.interrupt) stop();
-    return new Promise(done => { queue.push({ text: t, lang: opts.lang, url: fetchUrl(t, opts.lang), done }); pump(); });
+    return new Promise(done => {
+      const item = { text: t, lang: opts.lang, done };
+      item.ready = (opts.raw ? Promise.resolve(t) : prepare(t, opts.lang)).then(x => { item.text = x; item.url = fetchUrl(x, opts.lang); });
+      queue.push(item); pump();
+    });
   }
   function stop() {
     gen++;
@@ -175,5 +201,5 @@
     drawAll();
   }
 
-  root.Voice = { describe, say, prefetch, stop, setMode, button, get mode() { return mode; }, get busy() { return !!playing || queue.length > 0; }, onIdle(f) { subs.push(f); } };
+  root.Voice = { describe, say, reloadLex: () => loadLex(true), applyLex: t => loadLex().then(() => applyLex(clean(t))), prefetch, stop, setMode, button, get mode() { return mode; }, get busy() { return !!playing || queue.length > 0; }, onIdle(f) { subs.push(f); } };
 })(window);

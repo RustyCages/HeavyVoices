@@ -80,6 +80,7 @@ Supabase-projekt: `scfudeyozwedohujsoua` ("heavy-voices").
 **Party Mode-ljud**
 - `js/party-gameshow.js`: TV-leksmusik (syntad eller uppladdad i `party/gameshow-*`) och jinglar. Mobilerna spelar bara jinglar (`A.sound(namn)`).
 - `js/party-voice.js` + Edge Function `tts`: programledarröst (Azure Speech, secrets `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`). Ljudet sparas i `heavy-voices-stems/party/tts/`. Utan nyckel: webbläsarens röst. Spelen använder `H.say(text)`.
+- Uttalslista: tabell `party_pronunciations` (term → say), redigeras i `medlem/party-uttal.html` (admin/stämledare). Byts in före uppläsning på svenska.
 
 **Nödstopp (killswitch)**
 - Admin → "🚨 Nödstopp" stänger sajten (tabell `site_status`, en rad). `is_approved_member()`/`is_song_editor()` släpper då bara in admin, `r2-files` likaså.

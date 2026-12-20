@@ -452,6 +452,7 @@ function renderFwAdmin() {
       <div class="fw-list">${chips(k, 'Ingen uppladdad musik – syntmusik spelas.')}</div>
       <label class="btn btn-outline" style="cursor:pointer">⬆ Ladda upp musik<input type="file" data-kind="${k}" accept="audio/*" multiple hidden></label>`).join('')}
     </details>`;
+  box.insertAdjacentHTML('beforeend', `<p style="margin:0.7rem 0 0"><a href="/medlem/party-uttal.html" class="btn btn-outline">🗣️ Uttalslista för programledarrösten</a> <span class="text-muted" style="font-size:0.85rem">– hur rösten ska säga engelska namn</span></p>`);
   document.getElementById('gsDetails').addEventListener('toggle', e => { gsOpen = e.target.open; });
   document.getElementById('fwDetails').addEventListener('toggle', e => { fwOpen = e.target.open; });
   box.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {

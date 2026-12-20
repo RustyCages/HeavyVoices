@@ -303,6 +303,19 @@ if (PARTY) document.documentElement.classList.add('party-mode');</script>
   @media (max-width: 760px) {
     .settings { grid-template-columns: 1fr; }
   }
+  .fb-card { margin-top: 1rem; }
+  .fb-card h2 { margin: 0 0 0.3rem; }
+  .fb-top { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; align-items: baseline; font-size: 0.9rem; color: var(--text-muted); }
+  .fb-top b { color: var(--text); font-size: 1.5rem; font-family: 'Roboto Condensed', sans-serif; }
+  .fb-msg { margin: 0.6rem 0 0; font-size: 0.95rem; }
+  .fb-list { list-style: none; margin: 0.5rem 0 0; padding: 0; font-size: 0.9rem; }
+  .fb-list li { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--border); }
+  .fb-list li:last-child { border-bottom: none; }
+  .fb-list .fb-t { font-variant-numeric: tabular-nums; color: var(--text-muted); min-width: 3rem; }
+  .fb-list .fb-n { font-family: 'Roboto Condensed', sans-serif; min-width: 2.6rem; }
+  .fb-list .fb-w { flex: 1 1 8rem; color: var(--text-muted); }
+  .fb-tip { margin: 0.7rem 0 0; padding: 0.5rem 0.7rem; border-left: 3px solid var(--accent); background: rgba(229,169,104,0.08); font-size: 0.9rem; }
+  .fb-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
   .progress-card { margin-top: 2rem; }
   .progress-card h2 { margin: 0 0 0.2rem; }
   .prog-head { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; align-items: baseline; margin: 0.4rem 0 0.6rem; font-size: 0.9rem; color: var(--text-muted); }
@@ -739,6 +752,7 @@ if (PARTY) document.documentElement.classList.add('party-mode');</script>
     <div class="mic-cta">
       <p class="set-warn">🎧 <b>Hörlurar är nästan ett krav.</b> Utan hörlurar hör mikrofonen musiken i högtalaren och räknar den som din sång.</p>
       <button type="button" class="mic-btn" id="micBtn" title="Sjung med i mikrofonen">🎤 Sjung med</button>
+      <a class="btn-outline" href="/medlem/tonomfang.html" style="text-decoration:none;display:inline-block" title="Ta reda på din lägsta och högsta ton och vilken stämma som passar">🎼 Tonomfång</a>
       <button type="button" class="btn-outline" id="calibBtn" title="Mät fördröjningen i din telefon/hörlurar så att din röst hamnar i takt med notbanan">🎯 Kalibrera</button>
       <div class="calib" id="calib" hidden>
         <div>Sätt i hörlurarna, tryck <b>Starta</b> och <b>klappa (eller säg ”ta”) i takt med de 8 klicken</b>. Då rättas fördröjningen till så att din röst hamnar rätt mot notbanan. Du behöver bara göra det en gång per telefon eller dator.</div>
@@ -769,6 +783,11 @@ if (PARTY) document.documentElement.classList.add('party-mode');</script>
       </fieldset>
     </div>
 
+  </div>
+
+  <div class="card static fb-card" id="fbCard" hidden>
+    <h2>Så gick det</h2>
+    <div id="fbBody"></div>
   </div>
 
   <div class="card static progress-card" id="progressCard" hidden>
@@ -1109,7 +1128,7 @@ function showStem(st) {
   document.getElementById('loadingNote').hidden = true;
   stop();
   current = st;
-  voice = []; noteStats = []; if (mic) updateScore();
+  voice = []; noteStats = []; if (mic) updateScore(); hideFeedback();
   ghosts.delete(st.key);
   renderWithRow();
   setupKaraoke();
@@ -1779,7 +1798,7 @@ function tick() {
   if (editMode) syncWordInput();
   const d = durationOf();
   let p = position();
-  if (playing && p >= d) { stop(); if (PARTY) partyFinale(); flushSession(); pausedPos = 0; p = 0; }
+  if (playing && p >= d) { stop(); if (PARTY) partyFinale(); if (mic) showFeedback(); flushSession(); pausedPos = 0; p = 0; }
   document.getElementById('curTime').textContent = fmt(p, true);
   const sc = document.getElementById('scrubber');
   if (!sc.matches(':active')) sc.value = Math.min(p, d);
@@ -2440,6 +2459,61 @@ function updateScore() {
   document.getElementById('micNotes').textContent = done ? `${okNotes}/${done}` : '–';
 }
 
+// ---------- feedback efter övningen ----------
+function hideFeedback() { const c = document.getElementById('fbCard'); if (c) c.hidden = true; }
+function showFeedback() {
+  const card = document.getElementById('fbCard'), body = document.getElementById('fbBody');
+  if (!card || !current || !current.pitch) return;
+  const notes = current.pitch.notes;
+  let hit = 0, tot = 0, done = 0, ok = 0, cs = 0, cn = 0;
+  const rows = [];
+  noteStats.forEach((st, i) => {
+    if (!st || !notes[i]) return;
+    hit += st.hit; tot += st.tot;
+    if (st.tot >= 3) {
+      done++;
+      const r = st.hit / st.tot;
+      if (r >= 0.6) ok++;
+      const avg = st.cn ? st.cs / st.cn : null;
+      if (st.cn) { cs += st.cs; cn += st.cn; }
+      rows.push({ i, r, avg, n: notes[i] });
+    }
+  });
+  if (done < 5 || !tot) { card.hidden = true; return; }
+  const pct = Math.round(100 * hit / tot);
+  const bias = cn ? Math.round(cs / cn) : null;
+  const prev = (typeof sessions !== 'undefined' ? sessions : []).find(x => String(x.song_id) === String(song.id) && x.stem_key === current.key);
+  let cmp = '';
+  if (prev) { const d = pct - prev.hit_pct; cmp = `<span>Förra gången <b>${prev.hit_pct} %</b>${d ? ` (${d > 0 ? '+' : ''}${d})` : ''}</span>`; }
+  const worst = rows.filter(r => r.r < 0.6).sort((a, b) => a.r - b.r).slice(0, 3);
+  const dirTxt = a => a == null ? '' : (Math.abs(a) < 15 ? 'ligger nära' : a < 0 ? 'ofta för lågt' : 'ofta för högt');
+  let msg;
+  if (pct >= 85) msg = 'Starkt! Du träffar nästan alla toner. Prova en svårare nivå eller sjung utan din egen stämma i hörlurarna.';
+  else if (pct >= 60) msg = 'Bra jobbat. Du har grunden, och det är några enskilda ställen som drar ner.';
+  else msg = 'Det här är en svår låt att komma in i. Lyssna på stämman först och prova en lättare nivå.';
+  let tip = '';
+  if (bias != null && Math.abs(bias) >= 15) {
+    tip = bias < 0
+      ? `Du ligger i snitt <b>${Math.abs(bias)} cent för lågt</b>. Tänk dig att tonen börjar lite högre upp. Lyft gommen, le lätt och ha mer luft bakom tonen.`
+      : `Du ligger i snitt <b>${bias} cent för högt</b>. Slappna av i käke och hals och tänk tonen lite lägre. Pressa inte upp den.`;
+  } else if (bias != null) {
+    tip = 'Din tonhöjd ligger jämnt, utan att dra åt något håll. Problemet är alltså enskilda toner, inte hela rösten.';
+  }
+  const fmtT = t => { const m = Math.floor(t / 60), sec = Math.floor(t % 60); return m + ':' + String(sec).padStart(2, '0'); };
+  const list = worst.length ? `<p class="fb-msg" style="margin-bottom:0"><b>Svåraste ställena</b></p><ul class="fb-list">` + worst.map(w =>
+    `<li><span class="fb-t">${fmtT(w.n.t)}</span><span class="fb-n">${esc(nm(w.n.n))}</span><span class="fb-w">träffade ${Math.round(w.r * 100)} %${w.avg != null ? ', ' + dirTxt(w.avg) : ''}</span><button type="button" class="btn-outline fb-go" data-t="${w.n.t}">Öva här</button></li>`).join('') + '</ul>' : '';
+  body.innerHTML = `<div class="fb-top"><span>Träff <b>${pct} %</b></span><span>Noter klara <b>${ok}/${done}</b></span>${cmp}</div>` +
+    `<p class="fb-msg">${msg}</p>${tip ? `<div class="fb-tip">${tip}</div>` : ''}${list}`;
+  body.querySelectorAll('.fb-go').forEach(b => b.addEventListener('click', () => {
+    const t = Math.max(0, Number(b.dataset.t) - 2);
+    voice = []; noteStats = []; updateScore();
+    if (!mic) toggleMic().then(() => { seek(t); if (!playing) play(); }); else { seek(t); if (!playing) play(); }
+    document.getElementById('roll').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+  card.hidden = false;
+  if (!PARTY) setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 150);
+}
+
 // ---------- spara övningar / min utveckling ----------
 let meId = null, songTitles = {};
 async function flushSession() {
@@ -2574,6 +2648,7 @@ function micStep() {
     if (ti >= 0 && m != null) {
       const s = noteStats[ti] || (noteStats[ti] = { hit: 0, tot: 0 });
       s.tot++; if (status === 1) s.hit++;
+      if (cents != null) { s.cs = (s.cs || 0) + cents; s.cn = (s.cn || 0) + 1; }
       unsaved = true;
     }
     updateScore();
@@ -2608,7 +2683,7 @@ async function toggleMic() {
       : 'Kunde inte starta mikrofonen: ' + (e.message || e), 6000);
     return;
   }
-  voice = []; noteStats = []; updateScore();
+  voice = []; noteStats = []; updateScore(); hideFeedback();
   const b = document.getElementById('micBtn');
   b.classList.add('on'); b.textContent = '🎤 Stäng av mick';
   document.getElementById('micPanel').hidden = false;
@@ -2617,6 +2692,7 @@ async function toggleMic() {
 }
 
 function stopMic() {
+  showFeedback();
   flushSession();
   if (mic) mic.det.stop();
   mic = null; micNow = null;

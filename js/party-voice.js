@@ -68,6 +68,43 @@
     });
   }
 
+  // Azure-ljudet spelas genom samma Web Audio-kanal som musiken (js/party-gameshow.js). På iPhone
+  // fungerar den efter första tryckningen, medan ett nytt <audio> efter en väntan ofta blockeras.
+  const decoded = new Map();
+  async function playUrl(url, item, my) {
+    const out = root.GameShow && GameShow.output && GameShow.output();
+    if (out) {
+      try {
+        let buf = decoded.get(url);
+        if (!buf) { const ab = await (await fetch(url)).arrayBuffer(); buf = await new Promise((ok, no) => out.ctx.decodeAudioData(ab, ok, no)); decoded.set(url, buf); }
+        if (my !== gen) return true;
+        if (out.ctx.state === 'suspended') await out.ctx.resume().catch(() => {});
+        return await new Promise(res => {
+          const src = out.ctx.createBufferSource(), g = out.ctx.createGain();
+          g.gain.value = 1.4; src.buffer = buf; src.connect(g); g.connect(out.dest);
+          item.el = { pause() { try { src.stop(); } catch (e) {} } };
+          src.onended = () => res(true);
+          src.start();
+        });
+      } catch (e) { /* faller tillbaka på <audio> */ }
+    }
+    return new Promise(res => {
+      const a = new Audio(url); item.el = a;
+      a.onended = () => res(true); a.onerror = () => res(false);
+      a.play().catch(() => res(false));
+    });
+  }
+  // iPhone/Safari: talsyntesen måste "låsas upp" av en tryckning innan den får prata på egen hand
+  let unlocked = false;
+  const unlock = () => {
+    if (unlocked) return; unlocked = true;
+    try { if (root.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+    try { if (root.GameShow && GameShow.output) GameShow.output(); } catch (e) {}
+  };
+  ['pointerdown', 'touchend', 'keydown'].forEach(e => root.addEventListener(e, unlock, { capture: true, once: false, passive: true }));
+  // Chrome på Android läser inte upp medan fliken ligger i bakgrunden – fortsätt när den syns igen
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && root.speechSynthesis && speechSynthesis.paused) speechSynthesis.resume(); });
+
   // ---------- kö och uppspelning ----------
   const duck = on => { if (root.GameShow) GameShow.duck(on, 'voice'); };
   async function pump() {
@@ -79,11 +116,8 @@
       const url = await item.url;
       if (my !== gen) return;
       if (url) {
-        await new Promise(res => {
-          const a = new Audio(url); item.el = a;
-          a.onended = a.onerror = () => res();
-          a.play().catch(() => res());
-        });
+        const ok = await playUrl(url, item, my);
+        if (!ok && my === gen) await browserSay(item.text, item.lang);
       } else if (my === gen) await browserSay(item.text, item.lang);
     } finally {
       if (my === gen) {

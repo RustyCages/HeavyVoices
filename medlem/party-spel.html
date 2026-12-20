@@ -233,6 +233,15 @@ $('joinBox').addEventListener('submit', e => {
   location.href = '/spel.html?kod=' + c;
 });
 $('joinInput').addEventListener('input', () => { const i = $('joinInput'); i.value = i.value.replace(/\D/g, '').slice(0, 4); $('joinBox').classList.remove('err'); });
+// håll skärmen tänd medan ett spel pågår (viktigt när värden kör på mobilen – annars tystnar ljud och spel)
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && rt && !wakeLock) keepAwake(true); });
 // programledarröst (js/party-voice.js)
 document.querySelectorAll('.voice-btn').forEach(b => Voice.button(b));
 const say = (t, o) => { if (window.Voice) return Voice.say(t, o); };
@@ -303,12 +312,13 @@ const pname = pid => (players.get(pid) || {}).name || '?';
 function closeRoom() {
   clearInterval(beat); beat = null; cancelAnimationFrame(timerRaf); clearTimeout(nextTimer);
   if (window.Voice) Voice.stop();
+  keepAwake(false);
   if (rt) { try { rt.send({ type: 'broadcast', event: 'state', payload: { phase: 'closed' } }); } catch (e) {} supabaseClient.removeChannel(rt); }
   rt = null; phase = 'idle';
   const p = plug(); if (p && p.host.stop) p.host.stop();
 }
 function openRoom() {
-  closeRoom(); PartyFX.unlockAudio();
+  closeRoom(); PartyFX.unlockAudio(); keepAwake(true);
   code = String(Math.floor(1000 + Math.random() * 9000));
   players = new Map(); order = []; phase = 'lobby';
   rt = supabaseClient.channel('hvgame-' + code, { config: { broadcast: { self: false }, presence: { key: 'host' } } });

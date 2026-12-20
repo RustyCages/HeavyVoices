@@ -14,6 +14,8 @@
   function audio() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
     const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return null;
+    // iPhone: spela även när ringknappen står på ljudlöst (Safari 16.4+)
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4;
@@ -248,7 +250,9 @@
     try { STINGS[name](ctx.currentTime + 0.03); } catch (e) {}
   }
 
-  root.GameShow = { bed, stopBed, duck, level, sting, get playing() { return cur; } };
+  // för programledarrösten (js/party-voice.js): samma ljudkanal, så att den fungerar på iPhone efter första tryckningen
+  function output() { return audio() ? { ctx, dest: fxBus } : null; }
+  root.GameShow = { bed, stopBed, duck, level, sting, output, get playing() { return cur; } };
   // (för tester: GameShow._ctx)
   Object.defineProperty(root.GameShow, '_ctx', { get: () => ctx });
 })(window);

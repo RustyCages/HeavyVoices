@@ -123,7 +123,7 @@
     function showLevel(l) {
       clear();
       level = l;
-      if (l === PTS.length - 1 && dest.clip && o.clip !== false) { stopClip(); audio = new Audio(dest.clip); audio.volume = 0.8; audio.play().catch(() => {}); if (window.GameShow) GameShow.duck(true); }
+      if (l === PTS.length - 1 && dest.clip && o.clip !== false) { stopClip(); audio = new Audio(dest.clip); audio.volume = 0.8; audio.loop = true; audio.play().catch(() => {}); if (window.GameShow) GameShow.duck(true); }
       tm = H.timer((o.time || 25) * 1000, f => { const b = el('ldTimer'); if (b) b.style.transform = `scaleX(${f})`; }, () => { if (level < PTS.length - 1) showLevel(level + 1); else reveal(); });
       go('clue'); GS('next'); say(`För ${PTS[l]} poäng: ${dest.clues[l]}`, { interrupt: true });
     }
@@ -145,7 +145,7 @@
       if (anyOk) H.confetti(80, false);
       GS(anyOk ? 'correct' : 'reveal');
       { const winners = [...verdict.entries()].filter(([, ok]) => ok).map(([pid]) => H.pname(pid)); say(`Rätt svar: ${dest.answer}. ` + (winners.length ? `Rätt gissat av ${winners.join(', ')}.` : 'Ingen gissade rätt.'), { interrupt: true }); }
-      if (dest.clip && !audio && o.clip !== false) { audio = new Audio(dest.clip); audio.play().catch(() => {}); if (window.GameShow) GameShow.duck(true); }
+      if (dest.clip && !audio && o.clip !== false) { audio = new Audio(dest.clip); audio.loop = true; audio.play().catch(() => {}); if (window.GameShow) GameShow.duck(true); }
     }
     function score(sign) { verdict.forEach((ok, pid) => { if (ok) { const p = H.players.get(pid); if (p) p.score += sign * PTS[locks.get(pid).lvl]; } }); }
     function toggle(pid) {

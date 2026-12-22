@@ -140,6 +140,7 @@
         <div style="display:flex; gap:1.5rem; flex-wrap:wrap;">
           <div class="seg" id="segCount"><button type="button" data-v="10" aria-pressed="true">10</button><button type="button" data-v="15" aria-pressed="false">15</button><button type="button" data-v="20" aria-pressed="false">20</button></div>
           <div class="seg" id="segTime"><button type="button" data-v="15" aria-pressed="false">15 s</button><button type="button" data-v="25" aria-pressed="true">25 s</button><button type="button" data-v="0" aria-pressed="false">Ingen tid</button></div>
+          <div class="seg" id="segLoop" title="Låtklippen i Gissa låten"><button type="button" data-v="1" aria-pressed="true">🔁 Loopa klippen</button><button type="button" data-v="0" aria-pressed="false">▶ Spela en gång</button></div>
         </div>
       </div>
       <button type="button" class="start-btn" id="startBtn">🤘 Kör!</button>
@@ -210,6 +211,8 @@
 <script>
 const TEAM_COLORS = ['#E5A968', '#ff3d5a', '#60a5fa', '#4ade80'];
 const CLIP_SEC = 10;
+// Loopa låtklippet tills svaret visas (sparas i webbläsaren)
+let clipLoop = (() => { try { return localStorage.getItem('hv-quiz-loop') !== '0'; } catch (e) { return true; } })();
 let isAdmin = false;
 let teams = [], qCount = 10, qTime = 25, questions = [], qi = 0, scores = [], answered = false, timerRaf = null, tEnd = 0;
 const clip = new Audio(); clip.preload = 'auto';
@@ -247,6 +250,14 @@ document.getElementById('segMode').querySelectorAll('button').forEach(b => b.add
   document.getElementById('segMode').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   mode = b.dataset.v; renderMode();
 }));
+document.getElementById('segLoop').querySelectorAll('button').forEach(b => {
+  b.setAttribute('aria-pressed', String((b.dataset.v === '1') === clipLoop));
+  b.addEventListener('click', () => {
+    clipLoop = b.dataset.v === '1';
+    try { localStorage.setItem('hv-quiz-loop', clipLoop ? '1' : '0'); } catch (e) {}
+    document.getElementById('segLoop').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  });
+});
 ['segCount', 'segTime'].forEach(id => document.getElementById(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
   b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   if (id === 'segCount') qCount = +b.dataset.v; else qTime = +b.dataset.v;
@@ -499,7 +510,10 @@ async function playClip(q) {
     await clip.play();
     document.getElementById('eq').classList.remove('paused');
     document.getElementById('clipBtn').textContent = '⏸ Pausa';
-    clearTimeout(clipStop); clipStop = setTimeout(stopClip, CLIP_SEC * 1000);
+    clearTimeout(clipStop);
+    // efter CLIP_SEC sekunder: börja om från samma ställe (loop) eller stanna
+    const again = () => { if (clip.paused) return; if (!clipLoop) { stopClip(); return; } clip.currentTime = q.start; clipStop = setTimeout(again, CLIP_SEC * 1000); };
+    clipStop = setTimeout(again, CLIP_SEC * 1000);
   } catch (e) { clip.dataset.path = ''; toast('Kunde inte spela klippet: ' + (e.message || e)); }
 }
 function startTimer() {

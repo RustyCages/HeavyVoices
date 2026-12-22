@@ -80,7 +80,7 @@
       el('bgTitle').textContent = 'Vilken låt är det här? 🤔';
       el('bgSub').textContent = 'Kryssa den på brickan om du har den!';
       el('bgVinyl').classList.add('spin'); el('bgPause').textContent = '⏸ Paus';
-      audio = new Audio(s.url); audio.volume = 1;
+      audio = new Audio(s.url); audio.volume = 1; audio.loop = true;   // klippen är 30 s – loopa tills låten avslöjas
       audio.addEventListener('error', () => { if (phase === 'play' && pool[seq[cur]] === s) { H.toast('Klippet gick inte att spela – nästa låt'); reveal(); } }, { once: true });
       audio.play().catch(() => H.toast('Tryck ▶ om ljudet inte startar'));
       tm = H.timer(o.clip * 1000, f => { const b = el('bgTimer'); if (b) b.style.transform = `scaleX(${f})`; }, reveal);

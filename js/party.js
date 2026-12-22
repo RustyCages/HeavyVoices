@@ -151,6 +151,32 @@ async function requirePartyAccess() {
     // konfettiregn uppifrån (rain) eller en kanonsmäll från mitten
     confetti(n = 160, rain = true) { ensureCanvas(); addConfetti(reduced() ? Math.min(n, 50) : n, rain); run(); },
     stop() { confetti = []; },
+    // Loopa ett <audio> med kort ut- och intoning vid skarven (i stället för audio.loop, som hackar).
+    // opt: { start = 0, len (sekunder, annars hela filen), fade = 0.35, volume = audio.volume }
+    // Stannar av sig själv när ljudet tas bort (removeAttribute('src')); stop() avslutar direkt.
+    // På iPhone går volymen inte att ändra från en webbsida – där blir det en loop utan toning.
+    fadeLoop(a, opt = {}) {
+      const F = opt.fade || 0.35, base = opt.volume != null ? opt.volume : a.volume, start = opt.start || 0;
+      let stopped = false;
+      a.loop = false;
+      const end = () => opt.len ? Math.min(start + opt.len, a.duration || Infinity) : (a.duration || 0);
+      const restart = () => { if (stopped) return; try { a.volume = 0; } catch (e) {} a.currentTime = start; if (a.paused || a.ended) a.play().catch(() => {}); };
+      const onEnded = () => restart();
+      a.addEventListener('ended', onEnded);
+      const iv = setInterval(() => {
+        if (stopped) return;
+        if (!a.getAttribute('src') && !a.currentSrc) { api.stop(); return; }
+        if (a.paused || !(end() > 0)) return;
+        const t = a.currentTime, toEnd = end() - t, fromStart = t - start;
+        let v = base;
+        if (toEnd < F) v = base * Math.max(0, toEnd / F);
+        else if (fromStart >= 0 && fromStart < F) v = base * Math.min(1, fromStart / F);   // (före start = sökningen gick inte – spela ändå)
+        try { a.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
+        if (toEnd <= 0.05) restart();
+      }, 30);
+      const api = { stop() { if (stopped) return; stopped = true; clearInterval(iv); a.removeEventListener('ended', onEnded); try { a.volume = base; } catch (e) {} } };
+      return api;
+    },
   };
   root.PartyFX = PartyFX;
 })(window);

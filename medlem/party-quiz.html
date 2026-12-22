@@ -496,7 +496,8 @@ function renderScore() {
     ? teams.map((t, i) => `<span><i class="dot" style="display:inline-block;width:0.6rem;height:0.6rem;border-radius:50%;background:${TEAM_COLORS[i]}"></i>${esc(t)} <b>${scores[i]}</b></span>`).join('')
     : `<span>Poäng <b>${scores[0]}</b></span>`;
 }
-function stopClip() { clip.pause(); clearTimeout(clipStop); document.getElementById('eq').classList.add('paused'); document.getElementById('clipBtn').textContent = '▶ Spela klippet'; }
+let clipLooper = null;
+function stopClip() { clip.pause(); clearTimeout(clipStop); if (clipLooper) { clipLooper.stop(); clipLooper = null; } document.getElementById('eq').classList.add('paused'); document.getElementById('clipBtn').textContent = '▶ Spela klippet'; }
 async function playClip(q) {
   PartyFX.unlockAudio();
   if (!clip.paused) { stopClip(); return; }
@@ -511,9 +512,10 @@ async function playClip(q) {
     document.getElementById('eq').classList.remove('paused');
     document.getElementById('clipBtn').textContent = '⏸ Pausa';
     clearTimeout(clipStop);
-    // efter CLIP_SEC sekunder: börja om från samma ställe (loop) eller stanna
-    const again = () => { if (clip.paused) return; if (!clipLoop) { stopClip(); return; } clip.currentTime = q.start; clipStop = setTimeout(again, CLIP_SEC * 1000); };
-    clipStop = setTimeout(again, CLIP_SEC * 1000);
+    if (clipLooper) clipLooper.stop();
+    // loop: börja om från samma ställe med kort ut-/intoning – annars stanna efter CLIP_SEC sekunder
+    if (clipLoop) clipLooper = PartyFX.fadeLoop(clip, { start: q.start, len: CLIP_SEC, volume: 1 });
+    else clipStop = setTimeout(stopClip, CLIP_SEC * 1000);
   } catch (e) { clip.dataset.path = ''; toast('Kunde inte spela klippet: ' + (e.message || e)); }
 }
 function startTimer() {

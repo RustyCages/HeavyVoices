@@ -46,7 +46,7 @@
       phase = 'listen';
       el('bzTitle').textContent = 'Tryck på buzzern när du vet! ⚡'; el('bzSub').textContent = 'Låt och artist';
       el('bzVinyl').classList.add('spin');
-      audio = new Audio(song.url); audio.loop = true;   // loopa klippet tills nästa låt
+      audio = new Audio(song.url); PartyFX.fadeLoop(audio);   // loopa klippet (med toning) tills nästa låt
       audio.addEventListener('error', () => { if (phase === 'listen' || phase === 'answer') { H.toast('Klippet gick inte att spela – nästa låt'); num--; next(); } }, { once: true });
       audio.play().catch(() => {});
       tm = H.timer(o.clip * 1000, f => { const b = el('bzTimer'); if (b) b.style.transform = `scaleX(${f})`; }, () => reveal('⏰ Ingen hann!'));
